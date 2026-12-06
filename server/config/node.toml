@@ -1,0 +1,4 @@
+node_id = "nord2-01"
+device_model = "OnePlus Nord 2 5G"
+role = "development-host"
+architecture = "aarch64"
