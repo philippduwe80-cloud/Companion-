@@ -129,3 +129,12 @@ Es stehen folgende Geräte zur Verfügung:
 - 2x OnePlus 3T (ohne Display at all)
 - 1x Tower mit lower midrange Grafikkarte (keine explizite KI Beschleunigung)
 Für die Geräte ohne Display muss also vermutlich über die USB Schnittstelle ein komplett neues System aufgesetzt werden - bspw Debian Server.
+
+---
+
+Arbeitsstand im Repository (gepflegt von Claude Code)
+
+- Paket `companion` liegt unter `src/companion/`, Tests unter `tests/`, Doku unter `docs/` (README.md, CLAUDE.md, CHANGELOG.md im Root).
+- Vor jedem Commit: `pytest` und `ruff check . && ruff format --check .` (Installation: `pip install -e ".[dev]"`).
+- Getroffene Entscheidungen stehen in `docs/DECISIONS.md`, der Meilensteinstand in `docs/ROADMAP.md`, Abschlussberichte in `docs/reports/`.
+- Zur Laufzeit nur Python-Standardbibliothek (≥ 3.11), damit alles unter Termux läuft; neue Abhängigkeiten nur begründet in DECISIONS.md.
