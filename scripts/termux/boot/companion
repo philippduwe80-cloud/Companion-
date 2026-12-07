@@ -1,0 +1,7 @@
+#!/data/data/com.termux/files/usr/bin/sh
+# Termux:Boot-Autostart für Companion (von scripts/termux/setup.sh installiert).
+# Hält die CPU wach, damit Android den Prozess im Standby nicht einfriert.
+termux-wake-lock
+cd "@ROOT@" || exit 1
+PYTHON=python nohup "@ROOT@/scripts/run-forever.sh" \
+    >> "@ROOT@/logs/boot.log" 2>&1 &

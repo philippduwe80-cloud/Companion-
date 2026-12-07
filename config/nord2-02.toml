@@ -1,0 +1,22 @@
+# Worker-Knoten – OnePlus Nord2 5G mit Termux.
+# Kopieren nach config/local.toml oder per --config / COMPANION_CONFIG angeben.
+
+[node]
+id = "nord2-02"
+device_model = "OnePlus Nord 2 5G"
+role = "worker"
+
+[worker]
+# Adresse des zentralen Knotens (nord2-01). Überschreibbar mit COMPANION_SERVER_HOST.
+server_host = "192.168.2.101"
+server_port = 8765
+heartbeat_interval = 5.0
+connect_timeout = 10.0
+reconnect_min_delay = 1.0
+reconnect_max_delay = 30.0
+capabilities = ["worker_agent"]
+
+[logging]
+level = "INFO"
+dir = "logs"
+to_file = true
