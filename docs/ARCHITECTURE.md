@@ -68,6 +68,7 @@ Aufgaben über registrierte Handler aus und kann Ereignisse senden
 ```python
 from companion.core.module import CompanionModule
 
+
 class MyModule(CompanionModule):
     def __init__(self, bus):
         super().__init__("my-module", bus)
