@@ -28,7 +28,9 @@ say "gestartet (Neustartpause ${PAUSE}s)"
 RUN=0
 while [ "$STOP" -eq 0 ]; do
     RUN=$((RUN + 1))
-    "$ROOT/scripts/start.sh" "$@" &
+    # Über sh aufrufen statt per Shebang: Unter Termux:Boot fehlt ggf.
+    # termux-exec, dann scheitert "#!/usr/bin/env sh" mit "No such file".
+    sh "$ROOT/scripts/start.sh" "$@" &
     CHILD=$!
     if [ "$RUN" -eq 1 ]; then
         say "Companion gestartet (PID $CHILD)"

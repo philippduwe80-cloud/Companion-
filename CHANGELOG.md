@@ -11,6 +11,12 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 - Konsolen-Logging geht auf stdout statt stderr.
 - `logs/supervisor.log` entfällt; die Neustartmeldungen stehen in `boot.log`.
 
+### Behoben
+- Termux:Boot-Start scheiterte mit „nohup: failed to run command
+  …/run-forever.sh: No such file or directory“: Ohne termux-exec kann der
+  Shebang `#!/usr/bin/env sh` nicht aufgelöst werden. Boot-Skript und
+  `run-forever.sh` rufen die Skripte jetzt über `sh` auf.
+
 ### Hinzugefügt
 - `[logging] stdout`, `max_bytes`, `backup_count` in der Konfiguration;
   Umgebungsvariable `COMPANION_LOG_STDOUT`.

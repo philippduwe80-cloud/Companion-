@@ -10,7 +10,11 @@
 #                              backup_count in config/local.toml)
 #
 # Hält die CPU wach, damit Android den Prozess im Standby nicht einfriert.
+# Termux:Boot lädt termux-exec nicht zuverlässig; dann scheitern Shebangs wie
+# "#!/usr/bin/env sh" mit "No such file or directory". Deshalb PATH setzen und
+# die Skripte ausdrücklich mit sh starten.
+export PATH="/data/data/com.termux/files/usr/bin:$PATH"
 termux-wake-lock
 cd "@ROOT@" || exit 1
-PYTHON=python COMPANION_LOG_STDOUT=false nohup "@ROOT@/scripts/run-forever.sh" \
+PYTHON=python COMPANION_LOG_STDOUT=false nohup sh "@ROOT@/scripts/run-forever.sh" \
     >> "@ROOT@/logs/boot.log" 2>&1 &
