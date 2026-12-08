@@ -60,6 +60,11 @@ class LoggingConfig:
     level: str = "INFO"
     dir: str = "logs"
     to_file: bool = True
+    # Konsolenausgabe; im Boot-Betrieb aus (COMPANION_LOG_STDOUT=false).
+    stdout: bool = True
+    # Rotation der Logdatei: Größe je Datei in Bytes und Anzahl alter Dateien.
+    max_bytes: int = 1_000_000
+    backup_count: int = 5
 
 
 @dataclass(frozen=True)
@@ -85,6 +90,7 @@ ENV_OVERRIDES: dict[str, tuple[str, str]] = {
     "COMPANION_SERVER_PORT": ("server", "port"),
     "COMPANION_SERVER_HOST": ("worker", "server_host"),
     "COMPANION_LOG_LEVEL": ("logging", "level"),
+    "COMPANION_LOG_STDOUT": ("logging", "stdout"),
 }
 
 _SECTIONS = {
@@ -183,6 +189,13 @@ def _validate(config: CompanionConfig) -> None:
         )
     if config.logging.level.upper() not in VALID_LOG_LEVELS:
         raise ConfigError(f"[logging] level ungültig: {config.logging.level!r}")
+    if config.logging.max_bytes <= 0:
+        raise ConfigError("[logging] max_bytes muss > 0 sein")
+    if config.logging.backup_count < 1:
+        # backupCount=0 hieße: keine Rotation, die Datei wächst unbegrenzt.
+        raise ConfigError("[logging] backup_count muss >= 1 sein")
+    if not (config.logging.to_file or config.logging.stdout):
+        raise ConfigError("[logging] to_file und stdout sind beide aus: kein Log")
 
 
 def build_config(

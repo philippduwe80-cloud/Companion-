@@ -1,7 +1,16 @@
 #!/data/data/com.termux/files/usr/bin/sh
-# Termux:Boot-Autostart für Companion (von scripts/termux/setup.sh installiert).
+# Termux:Boot-Autostart für Companion.
+# Wird von scripts/termux/setup.sh nach ~/.termux/boot/companion kopiert
+# (@ROOT@ = Projektordner). Läuft in Termux, nicht in Debian (proot).
+#
+# Logs:
+#   logs/boot.log              nur Start-/Neustart-/Absturzmeldungen von
+#                              run-forever.sh (und Tracebacks vor Log-Start)
+#   logs/companion-<id>.log    App-Log, rotierend ([logging] max_bytes,
+#                              backup_count in config/local.toml)
+#
 # Hält die CPU wach, damit Android den Prozess im Standby nicht einfriert.
 termux-wake-lock
 cd "@ROOT@" || exit 1
-PYTHON=python nohup "@ROOT@/scripts/run-forever.sh" \
+PYTHON=python COMPANION_LOG_STDOUT=false nohup "@ROOT@/scripts/run-forever.sh" \
     >> "@ROOT@/logs/boot.log" 2>&1 &

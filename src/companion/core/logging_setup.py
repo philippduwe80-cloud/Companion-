@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import logging
 import logging.handlers
+import sys
 from pathlib import Path
 
 LOG_FORMAT = "%(asctime)s %(levelname)-7s [%(node_id)s] %(name)s: %(message)s"
@@ -29,8 +30,13 @@ def setup_logging(
     log_dir: Path | None = None,
     max_bytes: int = 1_000_000,
     backup_count: int = 5,
+    stdout: bool = True,
 ) -> Path | None:
-    """Richtet Konsolen- und optional rotierendes Datei-Logging ein.
+    """Richtet Konsolen- und/oder rotierendes Datei-Logging ein.
+
+    ``stdout=False`` schaltet die Konsolenausgabe ab, etwa im Boot-Betrieb,
+    wo stdout in ``logs/boot.log`` umgeleitet ist und sonst jede Zeile doppelt
+    (und ohne Rotation) dort landen würde.
 
     Gibt den Pfad der Logdatei zurück oder ``None`` ohne Datei-Logging.
     """
@@ -43,10 +49,11 @@ def setup_logging(
     formatter = logging.Formatter(LOG_FORMAT)
     node_filter = _NodeIdFilter(node_id)
 
-    console = logging.StreamHandler()
-    console.setFormatter(formatter)
-    console.addFilter(node_filter)
-    root.addHandler(console)
+    if stdout:
+        console = logging.StreamHandler(sys.stdout)
+        console.setFormatter(formatter)
+        console.addFilter(node_filter)
+        root.addHandler(console)
 
     log_file = None
     if log_dir is not None:

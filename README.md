@@ -64,7 +64,18 @@ scripts/run-forever.sh                   # manuell starten (Strg+C beendet)
 
 `setup.sh` legt `config/local.toml` und den Termux:Boot-Autostart an
 (`~/.termux/boot/companion`). Die App Termux:Boot muss einmal geöffnet worden
-sein. Logs liegen in `logs/`. Beenden: `scripts/stop.sh`.
+sein. Beenden: `scripts/stop.sh`.
+
+Logs im Boot-Betrieb:
+
+| Datei | Inhalt |
+|---|---|
+| `logs/boot.log` | nur Start-, Neustart- und Absturzmeldungen von `run-forever.sh` |
+| `logs/companion-<id>.log` | App-Log, rotierend (`[logging] max_bytes`, `backup_count`) |
+
+Der Boot-Start setzt `COMPANION_LOG_STDOUT=false`, damit App-Meldungen nicht
+zusätzlich (und ohne Rotation) in `boot.log` landen. Vorlage des Boot-Skripts:
+`scripts/termux/boot/companion` (läuft in Termux, nicht in Debian).
 
 Die IP-Adresse des Servers steht in `config/local.toml` (`[worker]
 server_host`) oder wird mit `COMPANION_SERVER_HOST` überschrieben.
@@ -81,7 +92,7 @@ TOML-Dateien in `config/`. Reihenfolge: `--config` → `COMPANION_CONFIG` →
 `config/local.toml`. Umgebungsvariablen überschreiben Dateiwerte
 (`COMPANION_NODE_ID`, `COMPANION_ROLE`, `COMPANION_SERVER_HOST`,
 `COMPANION_SERVER_PORT`, `COMPANION_SERVER_BIND`, `COMPANION_LOG_LEVEL`,
-`COMPANION_HOME`).
+`COMPANION_LOG_STDOUT`, `COMPANION_HOME`).
 
 ## Dokumentation
 

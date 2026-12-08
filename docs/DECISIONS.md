@@ -2,6 +2,18 @@
 
 Format: Datum – Entscheidung – Begründung – Folgen. Neue Einträge oben.
 
+## 2026-12-08 – D6: boot.log nur für den Supervisor, App-Log rotierend
+Im Termux:Boot-Betrieb schreibt die App nicht auf stdout
+(`COMPANION_LOG_STDOUT=false`), sondern nur in die rotierende Datei
+`logs/companion-<id>.log`. `logs/boot.log` enthält nur Start-, Neustart- und
+Absturzmeldungen von `run-forever.sh` sowie Tracebacks vor der
+Logging-Einrichtung. `logs/supervisor.log` entfällt.
+*Begründung:* `boot.log` wächst sonst unbegrenzt, weil die Shell-Umleitung
+nicht rotiert, und jede App-Zeile stünde doppelt auf dem Gerät.
+*Folgen:* `boot.log` wächst nur um wenige Zeilen je Neustart. Rotation über
+`[logging] max_bytes` und `backup_count`.
+*Entschieden von:* Ronny (2026-12-08).
+
 ## 2026-12-07 – D5: Keine Laufzeitabhängigkeiten in M0
 Nur Python-Standardbibliothek (asyncio, tomllib, logging). Tests mit pytest,
 Lint mit ruff (nur Entwicklung).

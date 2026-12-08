@@ -16,6 +16,7 @@ Ohne Installation: `PYTHONPATH=src python -m pytest`.
 | Datei | Prüft |
 |---|---|
 | `test_config.py` | mitgelieferte Konfigurationen, Standardwerte, Umgebungs-Overrides, Fehlermeldungen |
+| `test_logging.py` | Logging ohne stdout, Rotation der Logdatei, Übergabe der `[logging]`-Werte durch die CLI, Meldungen von `run-forever.sh` (Absturz, Neustart, Konfigurationsfehler) |
 | `test_bus.py` | Event-Validierung, Verteilung inkl. Wildcard, kein Blockieren bei vollen Queues |
 | `test_supervisor.py` | Neustart mit Backoff, Abschalten nach 5 Fehlern, Abbruch hängender Module |
 | `test_protocol.py` | Kodierung, Pflichtfelder, Versionsprüfung, altes Format wird abgewiesen |
@@ -41,5 +42,11 @@ registrieren muss.
 4. WLAN an nord2-02 für ~30 s aus- und wieder einschalten → nord2-02
    verbindet sich ohne Eingriff neu (`workers`: `connect_count` steigt).
 5. Server beenden (`quit`) und neu starten → Worker verbindet sich neu.
-6. Beide Geräte neu starten → Companion startet über Termux:Boot; Logs in
-   `logs/`.
+6. Beide Geräte neu starten → Companion startet über Termux:Boot.
+   `logs/boot.log` enthält nur Zeilen von `run-forever[...]`
+   (gestartet/neu gestartet/beendet), die App-Meldungen stehen in
+   `logs/companion-<id>.log`. Nach `setup.sh` muss
+   `~/.termux/boot/companion` die Zeile `COMPANION_LOG_STDOUT=false` enthalten.
+7. Rotation: `max_bytes = 2000` in `config/local.toml` setzen, Companion
+   einige Minuten laufen lassen → `companion-<id>.log.1` … entstehen, nie mehr
+   als `backup_count` alte Dateien.

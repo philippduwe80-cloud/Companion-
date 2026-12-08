@@ -16,3 +16,9 @@ heartbeat_timeout = 15.0
 level = "INFO"
 dir = "logs"
 to_file = true
+# Logdatei logs/companion-<id>.log rotiert ab max_bytes; backup_count alte Dateien.
+max_bytes = 1000000
+backup_count = 5
+# Konsolenausgabe. Der Termux:Boot-Start setzt COMPANION_LOG_STDOUT=false,
+# damit logs/boot.log nur Start-/Neustart-/Absturzmeldungen enthält.
+stdout = true

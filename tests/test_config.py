@@ -46,6 +46,9 @@ def test_env_overrides_file_values():
         {"worker": {"reconnect_min_delay": 10, "reconnect_max_delay": 1}},
         {"worker": {"capabilities": "a, b", "unknown_key": 1}},
         {"logging": {"level": "LOUD"}},
+        {"logging": {"max_bytes": 0}},
+        {"logging": {"backup_count": 0}},
+        {"logging": {"to_file": False, "stdout": False}},
         {"mystery": {}},
     ],
 )
@@ -80,3 +83,14 @@ def test_relative_paths_resolve_against_project_dir(tmp_path):
     assert config.resolve("logs") == tmp_path / "logs"
     home = load_config(path, env={"COMPANION_HOME": "/srv/companion"})
     assert home.resolve("logs") == Path("/srv/companion/logs")
+
+
+def test_logging_rotation_and_stdout_settings():
+    config = build_config(
+        {"logging": {"max_bytes": 2048, "backup_count": 3}},
+        env={"COMPANION_LOG_STDOUT": "false"},
+    )
+    assert config.logging.max_bytes == 2048
+    assert config.logging.backup_count == 3
+    assert config.logging.stdout is False
+    assert build_config({}, env={}).logging.stdout is True

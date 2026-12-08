@@ -2,6 +2,21 @@
 
 Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
+## [Unveröffentlicht]
+
+### Geändert
+- Termux:Boot-Betrieb: `logs/boot.log` enthält nur noch Start-, Neustart- und
+  Absturzmeldungen von `run-forever.sh` (mit Zeitstempel). Die App loggt dort
+  nur in die rotierende Datei `logs/companion-<id>.log` (D6).
+- Konsolen-Logging geht auf stdout statt stderr.
+- `logs/supervisor.log` entfällt; die Neustartmeldungen stehen in `boot.log`.
+
+### Hinzugefügt
+- `[logging] stdout`, `max_bytes`, `backup_count` in der Konfiguration;
+  Umgebungsvariable `COMPANION_LOG_STDOUT`.
+- Prüfung: `max_bytes > 0`, `backup_count >= 1`, nicht beide Ausgaben aus.
+- Tests `tests/test_logging.py`.
+
 ## [0.1.0] – 2026-12-07 – Meilenstein M0
 
 ### Hinzugefügt
