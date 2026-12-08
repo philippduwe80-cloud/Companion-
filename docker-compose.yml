@@ -1,0 +1,27 @@
+# Reproduzierbarer Start ohne Sensorhardware: ein Server und ein Worker.
+#   docker compose up --build
+# Für den Tower vorgesehen; auf den Nord2 (Termux) läuft Companion ohne Docker.
+services:
+  server:
+    build: .
+    environment:
+      COMPANION_NODE_ID: docker-server
+      COMPANION_ROLE: server
+    ports:
+      - "8765:8765"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 8765), 2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+    restart: unless-stopped
+
+  worker:
+    build: .
+    environment:
+      COMPANION_NODE_ID: docker-worker
+      COMPANION_ROLE: worker
+      COMPANION_SERVER_HOST: server
+    depends_on:
+      - server
+    restart: unless-stopped

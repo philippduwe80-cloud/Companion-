@@ -1,0 +1,132 @@
+"""Zusammensetzen und Starten der Knotenrollen (Server und Worker)."""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import json
+import logging
+import signal
+
+from companion.config import CompanionConfig
+from companion.core.registry import WorkerRegistry
+from companion.core.runtime import CompanionCore
+from companion.core.tasks import TaskManager
+from companion.device.server import WorkerServer
+from companion.device.worker import WorkerAgent
+from companion.modules.heartbeat import HeartbeatModule
+from companion.modules.observer import ObserverModule
+
+log = logging.getLogger(__name__)
+
+
+def _install_signal_handlers(callback) -> None:
+    loop = asyncio.get_running_loop()
+    for sig in (signal.SIGINT, signal.SIGTERM):
+        # Nicht auf allen Plattformen verfügbar (z. B. Windows).
+        with contextlib.suppress(NotImplementedError, RuntimeError):
+            loop.add_signal_handler(sig, callback)
+
+
+class ServerNode:
+    """Zentraler Knoten: Core mit Modulen und Worker-Server."""
+
+    def __init__(self, config: CompanionConfig, port: int | None = None):
+        self.config = config
+        self.core = CompanionCore(config.node.id)
+        self.registry = WorkerRegistry()
+        self.tasks = TaskManager(self.registry, source=config.node.id)
+        self.server = WorkerServer(
+            registry=self.registry,
+            task_manager=self.tasks,
+            bus=self.core.bus,
+            host=config.server.host,
+            port=config.server.port if port is None else port,
+            heartbeat_timeout=config.server.heartbeat_timeout,
+            source=config.node.id,
+        )
+        # Observer zuerst registrieren, damit er keine Ereignisse verpasst.
+        self.core.register(ObserverModule(self.core.bus, level=logging.INFO))
+        self.core.register(HeartbeatModule(self.core.bus))
+
+    def stop(self) -> None:
+        self.core.stop_event.set()
+
+    async def run(self, console: bool = False) -> None:
+        await self.server.start()
+        console_task = None
+        if console:
+            console_task = asyncio.create_task(self._console())
+            console_task.add_done_callback(lambda _: self.stop())
+
+        try:
+            await self.core.run()
+        finally:
+            if console_task:
+                console_task.cancel()
+                await asyncio.gather(console_task, return_exceptions=True)
+            await self.server.stop()
+
+    async def _console(self) -> None:
+        print(
+            "Befehle: workers | tasks | modules | task <fähigkeit> <aufgabentyp> | quit"
+        )
+        while True:
+            try:
+                line = await asyncio.to_thread(input, "companion> ")
+            except EOFError:
+                return
+            parts = line.split()
+            if not parts:
+                continue
+            command = parts[0]
+
+            if command == "workers":
+                print(
+                    json.dumps(self.registry.snapshot(), indent=2, ensure_ascii=False)
+                )
+            elif command == "tasks":
+                print(json.dumps(self.tasks.snapshot(), indent=2, ensure_ascii=False))
+            elif command == "modules":
+                print(json.dumps(self.core.status_snapshot(), indent=2))
+            elif command == "task" and len(parts) == 3:
+                try:
+                    task = await self.tasks.submit_task(
+                        parts[1],
+                        parts[2],
+                        {"message": "Grüße vom zentralen Companion-Core"},
+                    )
+                    print(f"Aufgabe {task.task_id} an {task.worker_id} vergeben.")
+                except (RuntimeError, ValueError) as error:
+                    print(f"Aufgabe nicht vergeben: {error}")
+            elif command == "quit":
+                return
+            else:
+                print("Unbekannter Befehl.")
+
+
+async def run_server(config: CompanionConfig, console: bool = False) -> None:
+    node = ServerNode(config)
+    _install_signal_handlers(node.stop)
+    await node.run(console=console)
+
+
+def build_worker(config: CompanionConfig) -> WorkerAgent:
+    worker = config.worker
+    return WorkerAgent(
+        node_id=config.node.id,
+        device_model=config.node.device_model,
+        host=worker.server_host,
+        port=worker.server_port,
+        capabilities=worker.capabilities,
+        heartbeat_interval=worker.heartbeat_interval,
+        connect_timeout=worker.connect_timeout,
+        reconnect_min_delay=worker.reconnect_min_delay,
+        reconnect_max_delay=worker.reconnect_max_delay,
+    )
+
+
+async def run_worker(config: CompanionConfig) -> None:
+    agent = build_worker(config)
+    _install_signal_handlers(agent.stop)
+    await agent.run()

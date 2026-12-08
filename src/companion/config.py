@@ -1,0 +1,246 @@
+"""Laden und Prüfen der Knotenkonfiguration (TOML + Umgebungsvariablen).
+
+Reihenfolge der Quellen (spätere überschreiben frühere):
+1. Standardwerte in den Dataclasses
+2. TOML-Datei (``--config``, ``COMPANION_CONFIG`` oder ``config/local.toml``)
+3. Umgebungsvariablen (siehe ``ENV_OVERRIDES``)
+
+Relative Pfade werden gegen den Projektordner aufgelöst: den Ordner über der
+Konfigurationsdatei (``<projekt>/config/x.toml``) oder ``COMPANION_HOME``.
+
+Zugangsdaten gehören nicht in die Konfigurationsdateien im Repository.
+"""
+
+from __future__ import annotations
+
+import os
+import tomllib
+from dataclasses import dataclass, field, fields, replace
+from pathlib import Path
+from typing import Any
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_CONFIG = PROJECT_ROOT / "config" / "local.toml"
+
+VALID_ROLES = ("server", "worker")
+VALID_LOG_LEVELS = ("DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL")
+
+
+class ConfigError(ValueError):
+    """Konfiguration fehlt oder ist ungültig."""
+
+
+@dataclass(frozen=True)
+class NodeConfig:
+    id: str = "companion-node"
+    device_model: str = "unknown"
+    role: str = "server"
+
+
+@dataclass(frozen=True)
+class ServerConfig:
+    host: str = "0.0.0.0"
+    port: int = 8765
+    heartbeat_timeout: float = 15.0
+
+
+@dataclass(frozen=True)
+class WorkerConfig:
+    server_host: str = "127.0.0.1"
+    server_port: int = 8765
+    heartbeat_interval: float = 5.0
+    connect_timeout: float = 10.0
+    reconnect_min_delay: float = 1.0
+    reconnect_max_delay: float = 30.0
+    capabilities: tuple[str, ...] = ("worker_agent",)
+
+
+@dataclass(frozen=True)
+class LoggingConfig:
+    level: str = "INFO"
+    dir: str = "logs"
+    to_file: bool = True
+
+
+@dataclass(frozen=True)
+class CompanionConfig:
+    node: NodeConfig = field(default_factory=NodeConfig)
+    server: ServerConfig = field(default_factory=ServerConfig)
+    worker: WorkerConfig = field(default_factory=WorkerConfig)
+    logging: LoggingConfig = field(default_factory=LoggingConfig)
+    base_dir: Path = PROJECT_ROOT
+    source: Path | None = None
+
+    def resolve(self, relative: str) -> Path:
+        """Löst einen Pfad aus der Konfiguration relativ zum Projektordner auf."""
+        path = Path(relative)
+        return path if path.is_absolute() else self.base_dir / path
+
+
+# Umgebungsvariable -> (Abschnitt, Schlüssel)
+ENV_OVERRIDES: dict[str, tuple[str, str]] = {
+    "COMPANION_NODE_ID": ("node", "id"),
+    "COMPANION_ROLE": ("node", "role"),
+    "COMPANION_SERVER_BIND": ("server", "host"),
+    "COMPANION_SERVER_PORT": ("server", "port"),
+    "COMPANION_SERVER_HOST": ("worker", "server_host"),
+    "COMPANION_LOG_LEVEL": ("logging", "level"),
+}
+
+_SECTIONS = {
+    "node": NodeConfig,
+    "server": ServerConfig,
+    "worker": WorkerConfig,
+    "logging": LoggingConfig,
+}
+
+
+def _coerce(section: str, key: str, value: Any, target: Any) -> Any:
+    """Wandelt einen Rohwert in den Typ des Standardwerts um."""
+    where = f"[{section}] {key}"
+
+    if isinstance(target, bool):
+        if isinstance(value, bool):
+            return value
+        if isinstance(value, str) and value.lower() in (
+            "1",
+            "true",
+            "yes",
+            "0",
+            "false",
+            "no",
+        ):
+            return value.lower() in ("1", "true", "yes")
+        raise ConfigError(f"{where}: Wahrheitswert erwartet, erhalten {value!r}")
+
+    if isinstance(target, int):
+        try:
+            if isinstance(value, bool):
+                raise TypeError
+            return int(value)
+        except (TypeError, ValueError) as error:
+            raise ConfigError(
+                f"{where}: Ganzzahl erwartet, erhalten {value!r}"
+            ) from error
+
+    if isinstance(target, float):
+        try:
+            if isinstance(value, bool):
+                raise TypeError
+            return float(value)
+        except (TypeError, ValueError) as error:
+            raise ConfigError(f"{where}: Zahl erwartet, erhalten {value!r}") from error
+
+    if isinstance(target, tuple):
+        if isinstance(value, str):
+            value = [item.strip() for item in value.split(",")]
+        if not isinstance(value, list | tuple) or not all(
+            isinstance(item, str) for item in value
+        ):
+            raise ConfigError(f"{where}: Liste von Texten erwartet")
+        return tuple(item for item in value if item)
+
+    if not isinstance(value, str):
+        raise ConfigError(f"{where}: Text erwartet, erhalten {value!r}")
+    return value
+
+
+def _build_section(name: str, raw: dict[str, Any]) -> Any:
+    cls = _SECTIONS[name]
+    defaults = cls()
+    known = {f.name for f in fields(cls)}
+
+    unknown = set(raw) - known
+    if unknown:
+        raise ConfigError(f"[{name}]: unbekannte Schlüssel {sorted(unknown)}")
+
+    values = {
+        key: _coerce(name, key, value, getattr(defaults, key))
+        for key, value in raw.items()
+    }
+    return replace(defaults, **values)
+
+
+def _validate(config: CompanionConfig) -> None:
+    if not config.node.id.strip():
+        raise ConfigError("[node] id darf nicht leer sein")
+    if config.node.role not in VALID_ROLES:
+        raise ConfigError(
+            f"[node] role muss eine von {VALID_ROLES} sein, "
+            f"erhalten {config.node.role!r}"
+        )
+    for port in (config.server.port, config.worker.server_port):
+        if not 0 <= port <= 65535:
+            raise ConfigError(f"Ungültiger Port: {port}")
+    if config.server.heartbeat_timeout <= 0:
+        raise ConfigError("[server] heartbeat_timeout muss > 0 sein")
+    worker = config.worker
+    if worker.heartbeat_interval <= 0 or worker.connect_timeout <= 0:
+        raise ConfigError("[worker] Intervalle müssen > 0 sein")
+    if not 0 < worker.reconnect_min_delay <= worker.reconnect_max_delay:
+        raise ConfigError(
+            "[worker] 0 < reconnect_min_delay <= reconnect_max_delay verletzt"
+        )
+    if config.logging.level.upper() not in VALID_LOG_LEVELS:
+        raise ConfigError(f"[logging] level ungültig: {config.logging.level!r}")
+
+
+def build_config(
+    raw: dict[str, Any],
+    env: dict[str, str] | None = None,
+    base_dir: Path = PROJECT_ROOT,
+    source: Path | None = None,
+) -> CompanionConfig:
+    """Erzeugt eine geprüfte Konfiguration aus Rohdaten und Umgebung."""
+    unknown = set(raw) - set(_SECTIONS)
+    if unknown:
+        raise ConfigError(f"Unbekannte Abschnitte: {sorted(unknown)}")
+
+    merged = {name: dict(raw.get(name, {})) for name in _SECTIONS}
+    for section, values in merged.items():
+        if not isinstance(values, dict):
+            raise ConfigError(f"[{section}] muss eine Tabelle sein")
+
+    for var, (section, key) in ENV_OVERRIDES.items():
+        if env and var in env and env[var] != "":
+            merged[section][key] = env[var]
+
+    config = CompanionConfig(
+        **{name: _build_section(name, values) for name, values in merged.items()},
+        base_dir=base_dir,
+        source=source,
+    )
+    _validate(config)
+    return config
+
+
+def load_config(
+    path: str | Path | None = None,
+    env: dict[str, str] | None = None,
+) -> CompanionConfig:
+    """Lädt die Konfiguration von Datei und Umgebung.
+
+    Ohne Pfad wird ``COMPANION_CONFIG`` und danach ``config/local.toml`` genutzt.
+    """
+    env = dict(os.environ) if env is None else env
+
+    if path is None:
+        path = env.get("COMPANION_CONFIG") or DEFAULT_CONFIG
+    path = Path(path)
+
+    if not path.is_file():
+        raise ConfigError(
+            f"Konfigurationsdatei nicht gefunden: {path}. "
+            "Beispiele liegen in config/ (z. B. nord2-01.toml)."
+        )
+
+    try:
+        with path.open("rb") as handle:
+            raw = tomllib.load(handle)
+    except tomllib.TOMLDecodeError as error:
+        raise ConfigError(f"{path}: ungültiges TOML: {error}") from error
+
+    # Relative Pfade (z. B. logs/) beziehen sich auf den Projektordner, also den
+    # Ordner über config/. COMPANION_HOME überschreibt das.
+    base_dir = Path(env.get("COMPANION_HOME") or path.resolve().parent.parent)
+    return build_config(raw, env=env, base_dir=base_dir, source=path)

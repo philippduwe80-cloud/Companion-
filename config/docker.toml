@@ -1,0 +1,23 @@
+# Konfiguration für docker-compose.yml (Entwicklung/Tower, ohne Sensorhardware).
+# Node-ID, Rolle und Server-Adresse setzt docker-compose.yml per Umgebungsvariable.
+
+[node]
+id = "docker-node"
+device_model = "Docker"
+role = "server"
+
+[server]
+host = "0.0.0.0"
+port = 8765
+heartbeat_timeout = 15.0
+
+[worker]
+server_host = "server"
+server_port = 8765
+heartbeat_interval = 5.0
+capabilities = ["worker_agent"]
+
+[logging]
+level = "INFO"
+dir = "logs"
+to_file = false

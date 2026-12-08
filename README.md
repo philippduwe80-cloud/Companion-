@@ -1,21 +1,92 @@
 # Companion
 
-Modularer persönlicher KI-Assistent mit mehreren vernetzten Geräten.
+Modularer, lokaler (Local First), proaktiver Assistent mit mehreren vernetzten
+Geräten. Die vollständige Projektbeschreibung steht in [CLAUDE.md](CLAUDE.md),
+der Fahrplan in [docs/ROADMAP.md](docs/ROADMAP.md).
 
-## Grundmodule
+**Stand:** Meilenstein M0 (Umgebung) – Kern, Gerätenetz, Konfiguration,
+Logging, Tests und CI. Noch keine Sensorik.
 
-- core: Koordination, Dialog und Entscheidungslogik
-- perception: Kamera, Position, Personen und Objekte
-- voice: Spracheingabe und Sprachausgabe
-- memory: Langzeitgedächtnis, Ereignisse und räumliches Wissen
-- actions: Aktionsplanung und Aktuatorsteuerung
-- device: Kommunikation zwischen Geräten
+## Überblick
 
-## Architekturprinzipien
+```
+nord2-01 (Server)                       nord2-02 (Worker)
+┌──────────────────────────┐   TCP     ┌──────────────────────┐
+│ CompanionCore + Module   │  JSON-    │ WorkerAgent          │
+│ EventBus                 │◄─Zeilen──►│  Reconnect, Heartbeat│
+│ WorkerServer, Registry,  │  :8765    │  Aufgaben-Handler    │
+│ TaskManager              │           └──────────────────────┘
+└──────────────────────────┘
+```
 
-- Module sind voneinander unabhängig.
-- Der Core koordiniert die Module.
-- Geräte haben feste logische IDs.
-- Netzwerkadressen sind konfigurierbar und nicht fest in den Code eingebaut.
-- Daten und Programmcode bleiben getrennt.
-- Dienste sollen einzeln startbar und überwachbar sein.
+| Modul | Inhalt |
+|---|---|
+| `companion.core` | Event-Bus, Module und Supervisor, Worker-Registry, Aufgaben, Logging |
+| `companion.device` | Netzwerkprotokoll, Transport, Server und Worker-Agent |
+| `companion.modules` | Beispielmodule (Heartbeat, Observer) |
+| `companion.perception`, `voice`, `memory`, `actions` | Platzhalter für M1 ff. |
+
+Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), Protokoll:
+[docs/API.md](docs/API.md).
+
+## Voraussetzungen
+
+- Python ≥ 3.11, keine weiteren Laufzeitabhängigkeiten
+- Für Entwicklung: `pytest`, `ruff` (`pip install -e ".[dev]"`)
+- Optional: Docker mit Compose (Tower/Entwicklung)
+
+## Schnellstart (Entwicklungsrechner)
+
+```sh
+pip install -e ".[dev]"
+pytest                                   # alle Tests, ohne Hardware
+
+# Terminal 1: Server
+companion --config config/nord2-01.toml server --console
+# Terminal 2: Worker gegen localhost
+COMPANION_SERVER_HOST=127.0.0.1 companion --config config/nord2-02.toml worker
+```
+
+In der Server-Konsole: `workers`, `tasks`, `modules`,
+`task worker_agent test`, `quit`.
+
+Ohne Installation geht es auch mit `scripts/start.sh --config <datei>`.
+
+## Installation auf den Nord2 (Termux)
+
+```sh
+pkg install git python
+git clone https://github.com/philippduwe80-cloud/Companion-.git companion
+cd companion
+sh scripts/termux/setup.sh nord2-01      # bzw. nord2-02 auf dem Worker
+scripts/run-forever.sh                   # manuell starten (Strg+C beendet)
+```
+
+`setup.sh` legt `config/local.toml` und den Termux:Boot-Autostart an
+(`~/.termux/boot/companion`). Die App Termux:Boot muss einmal geöffnet worden
+sein. Logs liegen in `logs/`. Beenden: `scripts/stop.sh`.
+
+Die IP-Adresse des Servers steht in `config/local.toml` (`[worker]
+server_host`) oder wird mit `COMPANION_SERVER_HOST` überschrieben.
+
+## Docker (Tower/Entwicklung)
+
+```sh
+docker compose up --build    # startet einen Server und einen Worker
+```
+
+## Konfiguration
+
+TOML-Dateien in `config/`. Reihenfolge: `--config` → `COMPANION_CONFIG` →
+`config/local.toml`. Umgebungsvariablen überschreiben Dateiwerte
+(`COMPANION_NODE_ID`, `COMPANION_ROLE`, `COMPANION_SERVER_HOST`,
+`COMPANION_SERVER_PORT`, `COMPANION_SERVER_BIND`, `COMPANION_LOG_LEVEL`,
+`COMPANION_HOME`).
+
+## Dokumentation
+
+[ARCHITECTURE](docs/ARCHITECTURE.md) · [API](docs/API.md) ·
+[DECISIONS](docs/DECISIONS.md) · [HARDWARE](docs/HARDWARE.md) ·
+[SECURITY](docs/SECURITY.md) · [TESTING](docs/TESTING.md) ·
+[ROADMAP](docs/ROADMAP.md) · [CHANGELOG](CHANGELOG.md) ·
+[M0-Abschlussbericht](docs/reports/M0.md)

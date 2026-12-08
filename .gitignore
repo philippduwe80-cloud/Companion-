@@ -1,2 +1,20 @@
 **/__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.venv/
+build/
+dist/
 
+# Laufzeitdaten bleiben lokal (Local First, siehe docs/SECURITY.md)
+logs/*
+!logs/.gitkeep
+runtime/*
+!runtime/.gitkeep
+data/**/*
+!data/**/
+!data/**/.gitkeep
+
+# Gerätespezifische Konfiguration, siehe config/*.example.toml
+config/local.toml

@@ -1,0 +1,88 @@
+# Architektur
+
+Stand: M0. Ziel-Architektur siehe CLAUDE.md §5; dieses Dokument beschreibt,
+was umgesetzt ist, und wie neue Module andocken.
+
+## Verzeichnisse
+
+```
+config/        TOML-Konfiguration je Knoten (local.toml ist gerätespezifisch, nicht im Git)
+data/          persistente Daten (memory/, events/, objects/) – nicht im Git
+logs/          Logdateien – nicht im Git
+runtime/       PID-Dateien, Sockets – nicht im Git
+scripts/       Start-/Stop-Skripte, Termux-Einrichtung
+src/companion/ Python-Paket
+tests/         pytest-Suite
+docs/          Dokumentation
+```
+
+## Paket `companion`
+
+| Modul | Verantwortung |
+|---|---|
+| `cli.py` | Kommandozeile, lädt Konfiguration, richtet Logging ein |
+| `config.py` | TOML + Umgebungsvariablen → geprüfte, unveränderliche `CompanionConfig` |
+| `nodes.py` | setzt Server- bzw. Worker-Knoten zusammen, Signalbehandlung |
+| `core/events.py` | `Event` (Quelle, Name, Payload, Konfidenz, Zeit, Schema-Version) |
+| `core/bus.py` | `EventBus`: Publish/Subscribe im Prozess, begrenzte Queues, nicht blockierend |
+| `core/module.py` | `CompanionModule`: Basisklasse für einzeln start-/stoppbare Dienste |
+| `core/runtime.py` | `CompanionCore`: startet Module, Supervisor mit Neustart-Backoff |
+| `core/registry.py` | `WorkerRegistry`: bekannte Worker, Verbindungs- und Ressourcenzustand |
+| `core/tasks.py` | `TaskManager`: Aufgabenvergabe nach Fähigkeit, Zustandsverfolgung |
+| `core/logging_setup.py` | Konsolen- und rotierendes Datei-Logging |
+| `device/protocol.py` | Nachrichtenformat, Kodierung, Prüfung |
+| `device/transport.py` | `LineConnection`: JSON-Zeilen über TCP, Timeouts, Keepalive |
+| `device/server.py` | `WorkerServer`: nimmt Worker an, Heartbeat-Timeout, Weiterleitung auf den Bus |
+| `device/worker.py` | `WorkerAgent`: Verbindung zum Core mit Reconnect, führt Aufgaben aus |
+| `modules/` | Beispielmodule `heartbeat`, `observer` |
+
+Abhängigkeitsrichtung: `cli → nodes → device, core, modules`; `device → core`;
+`core.tasks → device.protocol` (nur Nachrichtenformat). Keine Fremdpakete.
+
+## Laufzeit
+
+**Server-Knoten** (`companion server`):
+`CompanionCore` mit Modulen + `WorkerServer` in einer asyncio-Schleife.
+Worker-Ereignisse und Verbindungsänderungen landen als `Event` auf dem Bus;
+Module abonnieren sie dort.
+
+**Worker-Knoten** (`companion worker`): `WorkerAgent` hält dauerhaft eine
+Verbindung zum Server, sendet Heartbeats mit Ressourcen, führt zugewiesene
+Aufgaben über registrierte Handler aus und kann Ereignisse senden
+(`send_event`).
+
+### Fehlertoleranz
+
+| Fehlerfall | Verhalten |
+|---|---|
+| Modul wirft Ausnahme | Core startet neu nach 1, 2, 4, 8, 16 s; nach 5 Fehlversuchen `FAILED` + Ereignis `module.failed` |
+| Server nicht erreichbar | Worker versucht es mit Backoff 1–30 s (±20 % Zufall) unbegrenzt weiter |
+| WLAN weg, Verbindung halb offen | Worker: 3 Heartbeat-Intervalle ohne Antwort → Neuaufbau. Server: `heartbeat_timeout` ohne Nachricht → Trennung |
+| Worker meldet sich neu an, alte Verbindung noch offen | Neue Verbindung ersetzt die alte, offene Aufgaben der alten werden `failed` |
+| Ungültige Nachricht | `error`-Antwort, Verbindung bleibt bestehen |
+| Programmfehler im Server-Handler | geloggt, `error`-Antwort, Verbindung bleibt bestehen |
+| Prozessabsturz | `scripts/run-forever.sh` startet nach Pause neu |
+
+## Neues Modul anlegen
+
+```python
+from companion.core.module import CompanionModule
+
+
+class MyModule(CompanionModule):
+    def __init__(self, bus):
+        super().__init__("my-module", bus)
+        self.queue = bus.subscribe("worker.connected")
+
+    async def run(self):
+        while not self.stop_event.is_set():
+            ...
+```
+
+Registrierung in `nodes.py` (`core.register(...)`). Jedes Modul bekommt
+eigene Tests in `tests/`.
+
+## Noch nicht umgesetzt (bewusst)
+
+ROS 2, FastAPI/Dashboard, Datenbanken, Prometheus/Grafana – siehe
+docs/DECISIONS.md und docs/ROADMAP.md.
