@@ -70,7 +70,14 @@ def main(argv: list[str] | None = None) -> int:
 
     role = config.node.role if args.command == "run" else args.command
     log_dir = config.resolve(config.logging.dir) if config.logging.to_file else None
-    log_file = setup_logging(config.node.id, config.logging.level, log_dir)
+    log_file = setup_logging(
+        config.node.id,
+        config.logging.level,
+        log_dir,
+        max_bytes=config.logging.max_bytes,
+        backup_count=config.logging.backup_count,
+        stdout=config.logging.stdout,
+    )
     log.info(
         "Companion %s startet als %s (Konfig: %s, Log: %s)",
         __version__,
