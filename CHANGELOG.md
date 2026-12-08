@@ -4,6 +4,19 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
 ## [Unveröffentlicht]
 
+### Hinzugefügt (M1.0)
+- Sensorschema v1 für `sensor.state`, `audio.level`, `audio.vad`,
+  `speech.transcript`, `vision.person`, `vision.pose`
+  (`core/sensor_schema.py`, `perception/schema.py`, `voice/schema.py`);
+  der Server weist ungültige Sensordaten mit `error` ab.
+- Messskripte `python -m companion.bench {info,thermal,mic,stt,pose}` für M1.1
+  und Referenztext `docs/bench/referenztext-de.txt`.
+- Einrichtungsskripte `scripts/termux/setup-audio.sh`,
+  `scripts/termux/build-whisper-cpp.sh`, `scripts/proot/setup-sensors.sh`.
+- Extras `perception` und `voice` in `pyproject.toml`.
+- Entscheidungen D7–D10, M1-Teilschritte in ROADMAP, Sensordaten in API.md,
+  Messanleitung in TESTING.md, Rollen und M1b-Kandidaten in HARDWARE.md.
+
 ### Geändert
 - Termux:Boot-Betrieb: `logs/boot.log` enthält nur noch Start-, Neustart- und
   Absturzmeldungen von `run-forever.sh` (mit Zeitstempel). Die App loggt dort

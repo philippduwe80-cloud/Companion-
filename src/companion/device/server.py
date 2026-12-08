@@ -14,6 +14,11 @@ import logging
 from companion.core.bus import EventBus
 from companion.core.events import Event
 from companion.core.registry import WorkerRegistry
+from companion.core.sensor_schema import (
+    SchemaError,
+    is_sensor_event,
+    parse_sensor_event,
+)
 from companion.core.tasks import TaskManager
 
 from .protocol import (
@@ -199,6 +204,11 @@ class WorkerServer:
             confidence = payload.get("confidence")
             if confidence is not None and not isinstance(confidence, int | float):
                 raise ProtocolError("confidence muss eine Zahl sein.")
+            if is_sensor_event(name):
+                try:
+                    parse_sensor_event(name, data)
+                except SchemaError as error:
+                    raise ProtocolError(f"{name}: {error}") from error
             await self._publish(name, node_id, data, confidence)
 
     async def _handle_register(self, connection: LineConnection, payload):

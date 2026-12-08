@@ -6,7 +6,7 @@ und geprüft sein, bevor der nächste beginnt.
 | Meilenstein | Status |
 |---|---|
 | M0 – Umgebung | Code, Tests, CI, Doku fertig; manuelle Prüfung auf den Nord2 offen (siehe docs/reports/M0.md) |
-| M1 – Sensorik | offen |
+| M1 – Sensorik | in Arbeit: M1a (ohne Tiefe) läuft, M1b (RGB-D) nach Kamerawahl (D9) |
 | M2 – Raum/Objektgedächtnis | offen |
 | M3 – Tätigkeiten/Situationen | offen |
 | M4 – Dialog | offen |
@@ -27,9 +27,26 @@ und geprüft sein, bevor der nächste beginnt.
 | M0.7 | Dokumentation, Abschlussbericht | erledigt |
 | – | Manuelle Prüfung auf nord2-01/-02 | offen |
 
-## Vorbereitung M1 (zu klären)
+## M1 – Teilschritte
 
-- Tower als zentraler Knoten mit Ubuntu 24.04, ROS 2 Jazzy, Docker (D2).
-- Rolle der Smartphones in M1 (z. B. Mikrofon/Sprachaktivität als Worker).
+Plan: [Companion – Plan M1 (Sensorik)](https://claude.ai/artifact/619V5Lzfw6zY7fKJWTBuzz),
+Entscheidungen D7–D10.
+
+| Schritt | Inhalt | Status |
+|---|---|---|
+| M1.0 | Entscheidungen D7–D10, Sensorschema, Messskripte, Einrichtungsskripte | erledigt |
+| M1.1 | Messung auf den Nord2: Pose-Bildrate, Transkriptionszeit, Mikrofon, Temperatur (docs/TESTING.md) | wartet auf Messung durch Ronny |
+| M1.2 | Quellen-Schnittstelle: Mock, Kamera-Stream, PulseAudio-Mikrofon | offen |
+| M1.3 | Audio-Kette: Pegel, Sprachaktivität, Segmentierung, Transkription | offen |
+| M1.4 | Bild-Kette 2D: Person, Pose, relative 3D-Haltung | offen |
+| M1.5 | Kalibrierung (Intrinsik), Pixel → Sehstrahl | offen |
+| M1.6 | Dashboard (FastAPI, D10) | offen |
+| M1.7 | Datenschutz-Schalter Kamera/Mikrofon, Aufnahmeanzeige | offen |
+| M1.8 | Abnahme M1a, Bericht | offen |
+| M1b | Tower (Ubuntu 24.04, ROS 2), RGB-D, Tiefe, Punktwolke, 3D-Position, Mikrofonarray | offen, Kamera noch nicht gewählt |
+
+## Offen für M1
+
 - Absicherung des Gerätenetzes (docs/SECURITY.md).
-- Verhältnis eigenes Protokoll ↔ ROS 2 (D4).
+- Verhältnis eigenes Protokoll ↔ ROS 2 (D4), mit M1b.
+- Kamera für M1b: Orbbec Gemini 2 oder Kinect (Version?), Budget.

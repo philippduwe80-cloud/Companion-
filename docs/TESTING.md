@@ -21,7 +21,9 @@ Ohne Installation: `PYTHONPATH=src python -m pytest`.
 | `test_supervisor.py` | Neustart mit Backoff, Abschalten nach 5 Fehlern, Abbruch hängender Module |
 | `test_protocol.py` | Kodierung, Pflichtfelder, Versionsprüfung, altes Format wird abgewiesen |
 | `test_registry_tasks.py` | Registrierung, Ersetzen alter Verbindungen, Aufgaben-Zustände |
-| `test_network.py` | Server und Worker über localhost: Aufgaben, Ereignisse, Reconnect nach Server-Neustart, Server noch nicht da, halb offene Verbindung (beidseitig), Fehlertoleranz |
+| `test_sensor_schema.py` | Sensorschema: alle Ereignisse hin und zurück über JSON, Pflichtfelder, Zeitstempel, Wertebereiche, Pose mit 33 Punkten, Positionsstatus |
+| `test_bench.py` | Messskripte ohne Hardware: Statistik, Temperaturzonen, Pegel, Mikrofonstrom (Takt, Lücken, WAV), Wortfehlerrate, Echtzeitfaktor, Pose-Messschleife mit Fake-Erkenner |
+| `test_network.py` | Server und Worker über localhost: Aufgaben, Ereignisse, Reconnect nach Server-Neustart, Server noch nicht da, halb offene Verbindung (beidseitig), Fehlertoleranz, Prüfung von Sensordaten |
 
 Hardware wird nicht benötigt; Netzwerk nur über `127.0.0.1` mit freien Ports.
 Zeitkonstanten sind in den Tests auf Zehntelsekunden verkürzt.
@@ -50,3 +52,60 @@ registrieren muss.
 7. Rotation: `max_bytes = 2000` in `config/local.toml` setzen, Companion
    einige Minuten laufen lassen → `companion-<id>.log.1` … entstehen, nie mehr
    als `backup_count` alte Dateien.
+
+## Messungen M1.1 auf den Nord2
+
+Ziel: entscheiden, ob die Nord2 Pose-Erkennung und deutsche Transkription
+schaffen und mit welchem Modell (D9). Jede Messung schreibt ein JSON nach
+`runtime/bench/`; bitte die Dateien zurückmelden (oder den Inhalt in den
+Thread kopieren). Die Messungen ändern nichts am System außer den genannten
+Installationen. Handy dabei am Ladegerät, Display aus, Zimmertemperatur.
+
+### Vorbereitung
+
+1. **Termux (nord2-01):** `git pull`, dann `sh scripts/termux/setup-audio.sh`
+   (PulseAudio mit Mikrofon) und `sh scripts/termux/build-whisper-cpp.sh`
+   (whisper.cpp + Modelle base/small, ca. 650 MB, Bauzeit einige Minuten).
+2. **Debian-proot (nord2-01 und nord2-02):** Repository in Debian klonen
+   (`git clone … ~/Companion`, Branch dieses Standes), dann
+   `sh scripts/proot/setup-sensors.sh` und `. ~/.venvs/companion/bin/activate`.
+3. **nord2-02:** App „IP Webcam“ installieren, Auflösung 640×480, „Server
+   starten“. Stream-Adresse merken, z. B. `http://192.168.2.102:8080/video`.
+4. **Testaufnahme (nord2-01, Termux):** Text aus
+   `docs/bench/referenztext-de.txt` in normalem Abstand vorlesen:
+   `PYTHONPATH=src python -m companion.bench mic --duration 45 --save-wav runtime/bench/probe.wav`.
+   Diese Datei ist die einzige gespeicherte Rohaufnahme; nach den Messungen
+   löschen. Für faster-whisper in Debian: nach `/sdcard/Download/` kopieren
+   (einmalig `termux-setup-storage`).
+
+### Messungen
+
+In Termux mit `PYTHONPATH=src python -m companion.bench …`, in Debian mit
+aktivierter Umgebung `python -m companion.bench …`:
+
+| # | Wo | Befehl (ohne Präfix) | Erwartung für „reicht“ |
+|---|---|---|---|
+| 1 | beide, Termux | `info` | Gerät, Temperaturen lesbar? |
+| 2 | nord2-01, Termux | `mic --duration 60` (still), dann sprechen | `completeness` ≥ 0,98, `late_chunks` ≈ 0, Pegel beim Sprechen > −40 dBFS |
+| 3 | nord2-01, Termux | `stt --backend whisper.cpp --whisper-cli ~/whisper.cpp/build/bin/whisper-cli --model ~/whisper.cpp/models/ggml-base.bin --audio runtime/bench/probe.wav --reference docs/bench/referenztext-de.txt` | `rtf_p50` < 0,5 |
+| 4 | nord2-01, Termux | wie 3 mit `ggml-small.bin` | `rtf_p50` < 1, `wer` deutlich unter base |
+| 5 | nord2-01, Debian | `stt --backend faster-whisper --model small --audio /sdcard/Download/probe.wav --reference docs/bench/referenztext-de.txt` | Vergleich mit 4 |
+| 6 | nord2-02, Debian | `pose --duration 60` (synthetisch, keine Person) | Grundlast |
+| 7 | nord2-02, Debian | `pose --source http://127.0.0.1:8080/video --duration 120` mit Person im Bild | `fps` ≥ 8, `person_ratio` hoch |
+| 8 | nord2-02, Debian | wie 7 mit `--model runtime/models/pose_landmarker_full.task` | Vergleich lite/full |
+| 9 | nord2-02, Debian | wie 7 mit `--duration 1800` | `fps` nach 30 min nicht unter 70 % des Anfangs, Temperatur |
+
+Hinweise:
+
+- Unter Android sind die Temperaturzonen oft gesperrt; dann liefert
+  `termux-battery-status` (Termux:API) wenigstens die Akkutemperatur.
+- MediaPipe meldet `libEGL.so.1` fehlt → `apt install libegl1 libgles2`.
+- Mikrofon bleibt bei −120 dBFS → Mikrofon-Berechtigung für Termux erteilen.
+- faster-whisper lädt das Modell beim ersten Lauf von Hugging Face (Internet
+  nötig, danach lokal zwischengespeichert).
+
+Geprüft vor Auslieferung (Cloud-Container, x86_64, Python 3.13): `pose`
+synthetisch und mit Foto mit MediaPipe 1.3.0 (ca. 16 ms je Bild ohne Person),
+`mic` mit Testquelle, `info`. Nicht geprüft: Bilder mit Person,
+faster-whisper und whisper.cpp mit echtem Modell (Modell-Download aus dem
+Container gesperrt) – das leisten die Messungen 3–8.
