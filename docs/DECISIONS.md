@@ -44,7 +44,7 @@ optionale Extras in `pyproject.toml` (`perception`: MediaPipe, numpy/OpenCV;
 whisper.cpp wird nativ in Termux gebaut und als Programm aufgerufen.
 *Begründung:* Für MediaPipe und onnxruntime gibt es keine Termux-Pakete;
 Debian-proot (glibc, aarch64) nutzt die normalen Linux-Wheels von PyPI.
-MediaPipe braucht dort zusätzlich `libegl1`/`libgles2`.
+MediaPipe und das mitgelieferte OpenCV brauchen dort zusätzlich EGL/GL-, glib- und X11-Bibliotheken (Liste in `setup-sensors.sh`).
 *Folgen:* Sensormodule importieren Fremdpakete erst bei Bedarf; der Kern und
 alle Tests laufen weiter ohne sie. Einrichtung: `scripts/proot/setup-sensors.sh`.
 Es gibt nur einen Checkout (in Termux); Debian-proot nutzt ihn über

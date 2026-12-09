@@ -8,7 +8,8 @@
 # Was das Skript ändert (nur innerhalb von Debian-proot, Android bleibt
 # unberührt):
 #   1. apt: python3, venv, pip, git, curl und die Grafikbibliotheken, die
-#      MediaPipe zum Laden braucht (libegl1, libgles2, libgl1) – nur fehlende;
+#      MediaPipe und OpenCV zum Laden brauchen (EGL/GLES/GL, glib, X11-
+#      Bibliotheken; kein Desktop) – nur fehlende;
 #      ohne root/sudo nennt es stattdessen den apt-Befehl für root
 #   2. legt eine virtuelle Umgebung an (Standard ~/.venvs/companion)
 #   3. installiert Companion mit den Extras perception und voice
@@ -20,7 +21,16 @@ set -eu
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 VENV="${COMPANION_VENV:-$HOME/.venvs/companion}"
 MODELS="$ROOT/runtime/models"
-APT_PACKAGES="python3 python3-venv python3-pip git curl libegl1 libgles2 libgl1"
+# MediaPipe braucht libEGL/GLES, das mitgelieferte OpenCV (Qt) zusätzlich
+# GL, glib (libgthread), SM/ICE, X11/Xext und xcb.
+APT_PACKAGES="python3 python3-venv python3-pip git curl libegl1 libgles2 libgl1
+    libsm6 libice6 libx11-6 libxext6 libxcb1"
+# Debian 13 (trixie) nennt glib libglib2.0-0t64, ältere libglib2.0-0.
+if apt-cache show libglib2.0-0t64 >/dev/null 2>&1; then
+    APT_PACKAGES="$APT_PACKAGES libglib2.0-0t64"
+else
+    APT_PACKAGES="$APT_PACKAGES libglib2.0-0"
+fi
 
 if [ -n "${PREFIX:-}" ] && echo "$PREFIX" | grep -q com.termux; then
     echo "Bitte in Debian ausführen (proot-distro login debian), nicht in Termux." >&2

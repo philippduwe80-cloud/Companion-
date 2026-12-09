@@ -125,7 +125,7 @@ Hinweise:
 
 - Unter Android sind die Temperaturzonen oft gesperrt; dann liefert
   `termux-battery-status` (Termux:API) wenigstens die Akkutemperatur.
-- MediaPipe meldet `libEGL.so.1` fehlt → `apt install libegl1 libgles2`.
+- Fehlt beim Import eine `lib….so` (z. B. `libEGL.so.1`, `libgthread-2.0.so.0`): `setup-sensors.sh` erneut starten, es nennt die fehlenden Pakete.
 - Mikrofon bleibt bei −120 dBFS → Mikrofon-Berechtigung für Termux erteilen.
 - `capture_ms` in den Pose-Messungen enthält die WLAN-Übertragung; im
   späteren Betrieb wertet das Kamerahandy selbst aus (D8). Dafür braucht
