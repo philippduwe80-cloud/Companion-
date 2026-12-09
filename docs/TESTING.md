@@ -87,7 +87,10 @@ von nord2-02 kommt per WLAN-Stream.
    (whisper.cpp + Modelle base/small, ca. 650 MB, Bauzeit einige Minuten).
 2. **Debian (nord2-01), einmalig:**
    `sh /data/data/com.termux/files/home/Companion/scripts/proot/setup-sensors.sh`
-   (Pfad an den eigenen Checkout anpassen). Das Skript legt
+   (Pfad an den eigenen Checkout anpassen). Als Benutzer ohne sudo
+   installiert es die Systempakete nicht selbst, sondern nennt den
+   apt-Befehl, der einmal als root aus Termux läuft
+   (`proot-distro login debian -- sh -c 'apt-get …'`). Das Skript legt
    `~/Companion` in Debian als Verweis auf den Termux-Checkout an. Danach in
    jeder Debian-Sitzung: `cd ~/Companion && . ~/.venvs/companion/bin/activate`.
    Ist der Pfad in Debian nicht sichtbar, Debian mit

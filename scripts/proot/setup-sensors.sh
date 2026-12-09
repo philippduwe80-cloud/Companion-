@@ -8,7 +8,8 @@
 # Was das Skript ändert (nur innerhalb von Debian-proot, Android bleibt
 # unberührt):
 #   1. apt: python3, venv, pip, git, curl und die Grafikbibliotheken, die
-#      MediaPipe zum Laden braucht (libegl1, libgles2, libgl1)
+#      MediaPipe zum Laden braucht (libegl1, libgles2, libgl1) – nur fehlende;
+#      ohne root/sudo nennt es stattdessen den apt-Befehl für root
 #   2. legt eine virtuelle Umgebung an (Standard ~/.venvs/companion)
 #   3. installiert Companion mit den Extras perception und voice
 #      (MediaPipe, OpenCV, numpy, faster-whisper) – ca. 500 MB
@@ -19,8 +20,7 @@ set -eu
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 VENV="${COMPANION_VENV:-$HOME/.venvs/companion}"
 MODELS="$ROOT/runtime/models"
-SUDO=""
-[ "$(id -u)" -eq 0 ] || SUDO="sudo"
+APT_PACKAGES="python3 python3-venv python3-pip git curl libegl1 libgles2 libgl1"
 
 if [ -n "${PREFIX:-}" ] && echo "$PREFIX" | grep -q com.termux; then
     echo "Bitte in Debian ausführen (proot-distro login debian), nicht in Termux." >&2
@@ -28,9 +28,28 @@ if [ -n "${PREFIX:-}" ] && echo "$PREFIX" | grep -q com.termux; then
 fi
 
 echo "1/5 Systempakete (apt) …"
-$SUDO apt-get update
-$SUDO apt-get install -y python3 python3-venv python3-pip git curl \
-    libegl1 libgles2 libgl1
+# shellcheck disable=SC2086
+MISSING="$(for pkg in $APT_PACKAGES; do
+    dpkg-query -W -f='${Status}' "$pkg" 2>/dev/null | grep -q "ok installed" \
+        || printf '%s ' "$pkg"
+done)"
+if [ -z "$MISSING" ]; then
+    echo "alle vorhanden."
+elif [ "$(id -u)" -eq 0 ]; then
+    apt-get update
+    # shellcheck disable=SC2086
+    apt-get install -y $MISSING
+elif command -v sudo >/dev/null 2>&1 && sudo -n true 2>/dev/null; then
+    sudo apt-get update
+    # shellcheck disable=SC2086
+    sudo apt-get install -y $MISSING
+else
+    echo "Es fehlen Systempakete: $MISSING" >&2
+    echo "Bitte einmal in Termux (als root in Debian) ausführen:" >&2
+    echo "  proot-distro login debian -- sh -c 'apt-get update && apt-get install -y $MISSING'" >&2
+    echo "Danach dieses Skript erneut als $(id -un) starten." >&2
+    exit 1
+fi
 
 python3 - <<'PY'
 import sys
