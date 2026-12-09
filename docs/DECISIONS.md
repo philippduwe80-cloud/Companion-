@@ -47,6 +47,9 @@ Debian-proot (glibc, aarch64) nutzt die normalen Linux-Wheels von PyPI.
 MediaPipe braucht dort zusätzlich `libegl1`/`libgles2`.
 *Folgen:* Sensormodule importieren Fremdpakete erst bei Bedarf; der Kern und
 alle Tests laufen weiter ohne sie. Einrichtung: `scripts/proot/setup-sensors.sh`.
+Es gibt nur einen Checkout (in Termux); Debian-proot nutzt ihn über
+`/data/data/com.termux/files/home` (Verweis `~/Companion`) und hat nur ein
+eigenes venv (Wunsch Ronny, 2026-12-09).
 Bei Problemen in proot wird umgezogen (Tower).
 *Entschieden von:* Ronny (2026-12-08, vorläufig).
 

@@ -89,7 +89,7 @@ Der Kern braucht nur die Standardbibliothek. Bild- und Sprachverarbeitung
 laufen in Debian-proot mit den Extras `perception` und `voice` (D7):
 
 ```sh
-sh scripts/proot/setup-sensors.sh          # in Debian, nicht in Termux
+sh <termux-checkout>/scripts/proot/setup-sensors.sh   # in Debian; nutzt den Termux-Checkout mit
 sh scripts/termux/setup-audio.sh           # Mikrofon in Termux
 sh scripts/termux/build-whisper-cpp.sh     # whisper.cpp in Termux
 ```
