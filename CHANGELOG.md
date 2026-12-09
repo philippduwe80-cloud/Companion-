@@ -17,6 +17,14 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 - Entscheidungen D7–D10, M1-Teilschritte in ROADMAP, Sensordaten in API.md,
   Messanleitung in TESTING.md, Rollen und M1b-Kandidaten in HARDWARE.md.
 
+### M0-Abnahme (2026-12-08)
+- Manuelle Prüfung auf nord2-01/-02 erfolgreich, Abschlussbericht
+  docs/reports/M0.md aktualisiert; M0 abgeschlossen.
+- Doku: Unter Termux `pkg install ruff` statt `pip install -e ".[dev]"`.
+- CI testet zusätzlich Python 3.14 (Stand unter Termux).
+- Test `test_worker_detects_unresponsive_server` wartet auf die
+  Registrierung statt auf die TCP-Verbindung (gelegentlicher Fehlschlag).
+
 ### Geändert
 - Termux:Boot-Betrieb: `logs/boot.log` enthält nur noch Start-, Neustart- und
   Absturzmeldungen von `run-forever.sh` (mit Zeitstempel). Die App loggt dort

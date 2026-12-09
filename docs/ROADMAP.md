@@ -5,7 +5,7 @@ und geprüft sein, bevor der nächste beginnt.
 
 | Meilenstein | Status |
 |---|---|
-| M0 – Umgebung | Code, Tests, CI, Doku fertig; manuelle Prüfung auf den Nord2 offen (siehe docs/reports/M0.md) |
+| M0 – Umgebung | abgeschlossen am 2026-12-08 (siehe docs/reports/M0.md) |
 | M1 – Sensorik | in Arbeit: M1a (ohne Tiefe) läuft, M1b (RGB-D) nach Kamerawahl (D9) |
 | M2 – Raum/Objektgedächtnis | offen |
 | M3 – Tätigkeiten/Situationen | offen |
@@ -25,7 +25,7 @@ und geprüft sein, bevor der nächste beginnt.
 | M0.5 | pytest, ruff, CI | erledigt |
 | M0.6 | Termux-Skripte, Docker Compose | erledigt |
 | M0.7 | Dokumentation, Abschlussbericht | erledigt |
-| – | Manuelle Prüfung auf nord2-01/-02 | offen |
+| – | Manuelle Prüfung auf nord2-01/-02 | erledigt (2026-12-08) |
 
 ## M1 – Teilschritte
 
@@ -47,6 +47,8 @@ Entscheidungen D7–D10.
 
 ## Offen für M1
 
+- Vorgabe Ronny (2026-12-08): mit minimaler Hardware beginnen; reicht die
+  Leistung der Nord2 (Messung M1.1), bleibt das Setup, sonst Tower.
 - Absicherung des Gerätenetzes (docs/SECURITY.md).
 - Verhältnis eigenes Protokoll ↔ ROS 2 (D4), mit M1b.
 - Kamera für M1b: Orbbec Gemini 2 oder Kinect (Version?), Budget.

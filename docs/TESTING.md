@@ -9,6 +9,18 @@ ruff check .        # Lint
 ruff format --check .
 ```
 
+**Unter Termux (Android)** lässt sich ruff nicht über pip bauen (kein
+Rust-Ziel für `aarch64-linux-android`). Stattdessen das Termux-Paket nehmen
+und nur das Projekt per pip installieren:
+
+```sh
+pkg install ruff
+pip install pytest
+pip install -e .
+pytest
+ruff check . && ruff format --check .
+```
+
 Ohne Installation: `PYTHONPATH=src python -m pytest`.
 
 ## Aufbau
@@ -31,7 +43,7 @@ Zeitkonstanten sind in den Tests auf Zehntelsekunden verkürzt.
 ## CI
 
 GitHub Actions (`.github/workflows/ci.yml`): Lint und Tests mit Python 3.11,
-3.12, 3.13 sowie ein Docker-Compose-Lauf, in dem sich ein Worker beim Server
+3.12, 3.13, 3.14 (Termux-Stand) sowie ein Docker-Compose-Lauf, in dem sich ein Worker beim Server
 registrieren muss.
 
 ## Manuelle Prüfung auf den Geräten (Abnahme M0)

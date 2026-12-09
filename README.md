@@ -33,7 +33,9 @@ Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), Protokoll:
 ## Voraussetzungen
 
 - Python ≥ 3.11, keine weiteren Laufzeitabhängigkeiten
-- Für Entwicklung: `pytest`, `ruff` (`pip install -e ".[dev]"`)
+- Für Entwicklung: `pytest`, `ruff` (`pip install -e ".[dev]"`; unter Termux
+  `pkg install ruff`, `pip install pytest` und `pip install -e .`, siehe
+  docs/TESTING.md)
 - Optional: Docker mit Compose (Tower/Entwicklung)
 
 ## Schnellstart (Entwicklungsrechner)

@@ -245,8 +245,11 @@ def test_worker_detects_unresponsive_server(run):
         worker = make_worker(port)
         runner = asyncio.create_task(worker.run())
 
-        await wait_until(lambda: len(sessions) >= 2, timeout=5)
-        assert worker.session_count >= 2
+        # Der Worker muss die stumme Verbindung verwerfen und sich erneut
+        # registrieren. session_count zählt erst nach erfolgreicher
+        # Registrierung, daher darauf warten (nicht auf len(sessions)).
+        await wait_until(lambda: worker.session_count >= 2, timeout=5)
+        assert len(sessions) >= 2
 
         worker.stop()
         await runner
