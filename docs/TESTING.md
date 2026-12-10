@@ -128,11 +128,19 @@ Alle Ergebnisse landen im selben `runtime/bench/`:
 | 4 | nord2-01, Termux | wie 3 mit `ggml-small.bin` | `rtf_p50` < 1, `wer` deutlich unter base |
 | 5 | nord2-01, Debian | `stt --backend faster-whisper --model small --audio runtime/bench/probe.wav --reference docs/bench/referenztext-de.txt` | Vergleich mit 4 |
 | 6 | nord2-02, Debian | `pose --duration 60` (synthetisch, keine Person, ohne Kamera) | Grundlast |
-| 7 | nord2-02, Debian | `pose --source http://127.0.0.1:8080/video --duration 120`, Person bewegt sich im Bild | `fps` ≥ 8, `person_ratio` hoch |
+| 7 | nord2-02, Debian | `pose --source http://127.0.0.1:8080/video --duration 120 --protocol --snapshot-every 50`, Person bewegt sich im Bild | `fps` ≥ 8, `person_ratio` hoch |
 | 8 | nord2-02, Debian | wie 7 mit `--model runtime/models/pose_landmarker_full.task` | Vergleich lite/full |
 | 9 | nord2-02, Debian | wie 7 mit `--duration 1800` | `fps` nach 30 min nicht unter 70 % des Anfangs, Temperatur |
 
 Hinweise:
+
+- `--protocol` schreibt je Bild eine Zeile nach
+  `runtime/bench/pose-<zeit>/protocol.jsonl` (Zeit, Erkennungsdauer, Anzahl
+  Personen, sichtbare Punkte, Rahmen, alle 33 Punkte mit Sichtbarkeit).
+  `--snapshot-every 50` legt dort jedes 50. Bild mit eingezeichnetem Skelett
+  ab (grün = gesehen, orange = geschätzt). Die Bilder zeigen die Szene: nach
+  der Auswertung löschen. Beides kostet etwas Zeit; für reine Leistungswerte
+  (Messung 8 und 9) ohne diese Schalter messen.
 
 - Unter Android sind die Temperaturzonen oft gesperrt; dann liefert
   `termux-battery-status` (Termux:API) wenigstens die Akkutemperatur.

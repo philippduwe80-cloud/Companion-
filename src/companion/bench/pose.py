@@ -22,6 +22,7 @@ from companion.core.sensor_schema import SchemaError
 from companion.perception.schema import Pose
 
 from .common import ThermalLog, stats_dict
+from .pose_protocol import PoseRecorder
 
 log = logging.getLogger(__name__)
 
@@ -184,8 +185,13 @@ def measure(
     warmup: int = 5,
     clock=time.monotonic,
     thermal: ThermalLog | None = None,
+    observer=None,
 ) -> dict[str, Any]:
-    """Misst Holen und Erkennen je Bild getrennt über ``duration`` Sekunden."""
+    """Misst Holen und Erkennen je Bild getrennt über ``duration`` Sekunden.
+
+    ``observer(index, rgb, poses, detect_ms, t_s)`` wird je Bild aufgerufen
+    (Protokoll/Skelett-Bilder); seine Zeit zählt nicht zur Erkennung.
+    """
     capture_ms: list[float] = []
     detect_ms: list[float] = []
     with_person = 0
@@ -207,6 +213,8 @@ def measure(
         done = clock()
         processed += 1
         frame_size = [int(rgb.shape[1]), int(rgb.shape[0])]
+        if observer is not None:
+            observer(processed, rgb, poses, (done - fetched) * 1000, done - started)
         if processed > warmup:
             capture_ms.append((fetched - before) * 1000)
             detect_ms.append((done - fetched) * 1000)
@@ -215,7 +223,7 @@ def measure(
                 payload_bytes.append(len(json.dumps(poses[0].to_data())))
         if thermal is not None:
             thermal.maybe_sample()
-        if done - started >= duration:
+        if clock() - started >= duration:
             break
 
     elapsed = clock() - started
@@ -245,11 +253,23 @@ def run(args) -> dict[str, Any]:
     detector = MediaPipePoseDetector(Path(args.model), args.num_poses)
     thermal = ThermalLog(interval=30.0)
     thermal.maybe_sample(force=True)
+    recorder = None
+    if args.protocol or args.snapshot_every:
+        cv2, _ = _import_cv()
+        recorder = PoseRecorder(
+            Path(args.out), args.protocol, args.snapshot_every, cv2=cv2
+        )
     try:
-        result = measure(detector, frames, args.duration, thermal=thermal)
+        result = measure(
+            detector, frames, args.duration, thermal=thermal, observer=recorder
+        )
     finally:
         detector.close()
+        if recorder is not None:
+            recording = recorder.close()
     thermal.maybe_sample(force=True)
+    if recorder is not None:
+        result["recording"] = recording
     if args.source == "synthetic" or args.source.lower().endswith(IMAGE_SUFFIXES):
         result["source"] = "synthetic" if args.source == "synthetic" else "image"
     else:

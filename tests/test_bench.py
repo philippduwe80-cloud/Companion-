@@ -304,3 +304,76 @@ def test_default_paths_do_not_depend_on_cwd(tmp_path, monkeypatch):
     assert (root / "pyproject.toml").is_file()
     assert args.out == str(root / "runtime/bench")
     assert args.model == str(root / "runtime/models/pose_landmarker_lite.task")
+
+
+def real_pose(x=0.5, y=0.5, visibility=0.9):
+    from companion.perception.schema import Pose
+
+    points = [{"x": x, "y": y, "z": 0.0, "visibility": visibility}] * 33
+    return Pose(
+        sensor="bench/camera",
+        captured_at="2026-12-10T10:00:00+00:00",
+        person_index=0,
+        image_width=640,
+        image_height=480,
+        landmarks=points,
+    )
+
+
+def test_recorder_writes_protocol_without_snapshots(tmp_path):
+    from companion.bench.pose_protocol import PoseRecorder
+
+    recorder = PoseRecorder(tmp_path, protocol=True, snapshot_every=0)
+    recorder(1, FakeFrame(), [], 80.0, 0.1)
+    recorder(2, FakeFrame(), [real_pose()], 75.5, 0.2)
+    info = recorder.close()
+    lines = [
+        json.loads(line)
+        for line in (tmp_path / info["directory"] / "protocol.jsonl")
+        .read_text()
+        .splitlines()
+    ]
+    assert [line["persons"] for line in lines] == [0, 1]
+    person = lines[1]["poses"][0]
+    assert person["visible_points"] == 33
+    assert person["bbox"] == [0.5, 0.5, 0.5, 0.5]
+    assert person["points"]["nose"] == [0.5, 0.5, 0.9]
+    assert info["snapshots"] == 0
+
+
+def test_pose_summary_without_visible_points():
+    from companion.bench.pose_protocol import pose_summary
+
+    summary = pose_summary(real_pose(visibility=0.1))
+    assert summary["visible_points"] == 0 and summary["bbox"] is None
+
+
+def test_measure_calls_observer_for_every_frame():
+    clock = FakeClock()
+    seen = []
+    pose.measure(
+        FakeDetector(clock, with_person=lambda n: True),
+        frames_with_delay(clock, 6),
+        duration=100,
+        warmup=0,
+        clock=clock,
+        observer=lambda i, rgb, poses, ms, t: seen.append((i, len(poses), ms)),
+    )
+    assert [i for i, _, _ in seen] == [1, 2, 3, 4, 5, 6]
+    assert all(n == 1 and ms == pytest.approx(50.0) for _, n, ms in seen)
+
+
+def test_recorder_draws_snapshots(tmp_path):
+    cv2 = pytest.importorskip("cv2")
+    numpy = pytest.importorskip("numpy")
+    from companion.bench.pose_protocol import PoseRecorder
+
+    recorder = PoseRecorder(tmp_path, protocol=False, snapshot_every=2, cv2=cv2)
+    rgb = numpy.zeros((480, 640, 3), dtype=numpy.uint8)
+    for index in range(1, 6):
+        recorder(index, rgb, [real_pose(0.4, 0.6)], 70.0, index / 10)
+    info = recorder.close()
+    files = sorted(p.name for p in (tmp_path / info["directory"]).iterdir())
+    assert files == ["frame_00002.jpg", "frame_00004.jpg"]
+    image = cv2.imread(str(tmp_path / info["directory"] / "frame_00002.jpg"))
+    assert image[288, 256].sum() > 0  # Punkt bei (0.4, 0.6) eingezeichnet

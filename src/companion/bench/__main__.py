@@ -69,6 +69,18 @@ def build_parser() -> argparse.ArgumentParser:
     pose.add_argument("--width", type=int, default=640)
     pose.add_argument("--duration", type=float, default=60.0)
     pose.add_argument("--num-poses", type=int, default=1)
+    pose.add_argument(
+        "--protocol",
+        action="store_true",
+        help="je Bild eine Zeile in <out>/pose-<zeit>/protocol.jsonl",
+    )
+    pose.add_argument(
+        "--snapshot-every",
+        type=int,
+        default=0,
+        metavar="N",
+        help="jedes N-te Bild mit Skelett als JPEG speichern (nur Test!)",
+    )
     return parser
 
 

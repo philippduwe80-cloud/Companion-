@@ -14,6 +14,8 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 - Einrichtungsskripte `scripts/termux/setup-audio.sh`,
   `scripts/termux/build-whisper-cpp.sh`, `scripts/proot/setup-sensors.sh`.
 - Extras `perception` und `voice` in `pyproject.toml`.
+- `bench pose --protocol` (Protokoll je Bild als JSONL) und
+  `--snapshot-every N` (jedes N-te Bild mit Skelett als JPEG, nur Test).
 - Nur ein Checkout: Debian-proot nutzt den Termux-Checkout mit,
   `setup-sensors.sh` legt `~/Companion` in Debian als Verweis an. Audio wird
   auf nord2-01 gemessen, die Videoauswertung auf nord2-02 selbst (Debian dort
