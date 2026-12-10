@@ -92,7 +92,9 @@ von nord2-02 kommt per WLAN-Stream.
    apt-Befehl, der einmal als root aus Termux läuft
    (`proot-distro login debian -- sh -c 'apt-get …'`). Das Skript legt
    `~/Companion` in Debian als Verweis auf den Termux-Checkout an. Danach in
-   jeder Debian-Sitzung: `cd ~/Companion && . ~/.venvs/companion/bin/activate`.
+   jeder Debian-Sitzung (nicht in Termux!):
+   `proot-distro login debian --user cluster`, dann
+   `cd ~/Companion && . ~/.venvs/companion/bin/activate`.
    Ist der Pfad in Debian nicht sichtbar, Debian mit
    `proot-distro login debian --bind ~/Companion:/root/Companion` starten.
 3. **nord2-02:** App „IP Webcam“ installieren, Auflösung 640×480, „Server
