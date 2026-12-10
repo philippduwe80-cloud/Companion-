@@ -21,7 +21,7 @@ import wave
 from pathlib import Path
 from typing import Any, Protocol
 
-from .common import ThermalLog, stats_dict
+from .common import VENV_HINT, ThermalLog, stats_dict
 
 log = logging.getLogger(__name__)
 
@@ -121,9 +121,7 @@ class FasterWhisperBackend:
         try:
             from faster_whisper import WhisperModel
         except ImportError as error:
-            raise RuntimeError(
-                "faster-whisper fehlt (in Debian-proot: pip install -e '.[voice]')"
-            ) from error
+            raise RuntimeError(f"faster-whisper fehlt. {VENV_HINT}") from error
         try:
             self.model = WhisperModel(
                 self.model_name,

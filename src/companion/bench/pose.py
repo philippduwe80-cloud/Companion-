@@ -21,7 +21,7 @@ from companion.core.events import utc_now
 from companion.core.sensor_schema import SchemaError
 from companion.perception.schema import Pose
 
-from .common import ThermalLog, stats_dict
+from .common import VENV_HINT, ThermalLog, stats_dict
 from .pose_protocol import PoseRecorder
 
 log = logging.getLogger(__name__)
@@ -43,9 +43,7 @@ def _import_cv():
         import cv2
         import numpy
     except ImportError as error:
-        raise RuntimeError(
-            "OpenCV/numpy fehlen (in Debian-proot: pip install -e '.[perception]')"
-        ) from error
+        raise RuntimeError(f"OpenCV/numpy fehlen. {VENV_HINT}") from error
     return cv2, numpy
 
 
@@ -108,9 +106,7 @@ class MediaPipePoseDetector:
         try:
             import mediapipe as mp
         except ImportError as error:
-            raise RuntimeError(
-                "MediaPipe fehlt (in Debian-proot: pip install -e '.[perception]')"
-            ) from error
+            raise RuntimeError(f"MediaPipe fehlt. {VENV_HINT}") from error
         if not model.is_file():
             raise RuntimeError(
                 f"Modell fehlt: {model}. Download: {MODEL_URL.format(variant='lite')}"

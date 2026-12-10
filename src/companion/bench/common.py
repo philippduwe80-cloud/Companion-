@@ -19,6 +19,11 @@ log = logging.getLogger(__name__)
 
 THERMAL_ROOT = Path("/sys/class/thermal")
 
+VENV_HINT = (
+    "In Debian die Umgebung aktivieren: . ~/.venvs/companion/bin/activate "
+    "(fehlt sie ganz: scripts/proot/setup-sensors.sh)"
+)
+
 
 @dataclass(frozen=True)
 class Stats:
