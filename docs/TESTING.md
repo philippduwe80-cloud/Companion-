@@ -78,9 +78,11 @@ Installationen. Handy dabei am Ladegerät, Display aus, Zimmertemperatur.
 Es gibt nur einen Checkout, den in Termux (z. B. `~/Companion`). Debian-proot
 sieht das Termux-Home unter `/data/data/com.termux/files/home`, solange
 Debian nicht mit `--isolated` gestartet wird; Debian bekommt nur eine eigene
-virtuelle Umgebung für MediaPipe und faster-whisper. Alle Messungen mit
-Debian laufen auf nord2-01 (dort ist Debian schon eingerichtet); die Kamera
-von nord2-02 kommt per WLAN-Stream.
+virtuelle Umgebung für MediaPipe und faster-whisper. Audio misst nord2-01,
+die Videoauswertung misst nord2-02 selbst: Die App „IP Webcam“ liefert das
+Kamerabild lokal über `127.0.0.1`, MediaPipe wertet es in Debian auf
+demselben Handy aus (D8). Gemessen wird die Auswertung (`detect_ms`, `fps`);
+`capture_ms` zeigt nur, wie lange auf das nächste Bild gewartet wurde.
 
 1. **Termux (nord2-01):** `git pull`, dann `sh scripts/termux/setup-audio.sh`
    (PulseAudio mit Mikrofon) und `sh scripts/termux/build-whisper-cpp.sh`
@@ -97,9 +99,16 @@ von nord2-02 kommt per WLAN-Stream.
    `cd ~/Companion && . ~/.venvs/companion/bin/activate`.
    Ist der Pfad in Debian nicht sichtbar, Debian mit
    `proot-distro login debian --bind ~/Companion:/root/Companion` starten.
-3. **nord2-02:** App „IP Webcam“ installieren, Auflösung 640×480, „Server
-   starten“. Stream-Adresse merken, z. B. `http://192.168.2.102:8080/video`.
-4. **Testaufnahme (nord2-01, Termux):** Text aus
+3. **nord2-02, Debian einrichten (einmalig, in Termux):** `git pull`, dann
+   `pkg install proot-distro` und `proot-distro install debian`. Danach
+   `proot-distro login debian` (als root, daher kein sudo-Problem) und
+   `sh /data/data/com.termux/files/home/Companion/scripts/proot/setup-sensors.sh`.
+   Je Sitzung: `proot-distro login debian`, dann
+   `cd ~/Companion && . ~/.venvs/companion/bin/activate`.
+4. **nord2-02, Kamera:** App „IP Webcam“ installieren, Auflösung 640×480,
+   „Server starten“. Die App muss im Vordergrund bleiben bzw. darf nicht von
+   der Akku-Optimierung gestoppt werden.
+5. **Testaufnahme (nord2-01, Termux):** Text aus
    `docs/bench/referenztext-de.txt` in normalem Abstand vorlesen:
    `PYTHONPATH=src python -m companion.bench mic --duration 45 --save-wav runtime/bench/probe.wav`.
    Diese Datei ist die einzige gespeicherte Rohaufnahme; nach den Messungen
@@ -118,10 +127,10 @@ Alle Ergebnisse landen im selben `runtime/bench/`:
 | 3 | nord2-01, Termux | `stt --backend whisper.cpp --whisper-cli ~/whisper.cpp/build/bin/whisper-cli --model ~/whisper.cpp/models/ggml-base.bin --audio runtime/bench/probe.wav --reference docs/bench/referenztext-de.txt` | `rtf_p50` < 0,5 |
 | 4 | nord2-01, Termux | wie 3 mit `ggml-small.bin` | `rtf_p50` < 1, `wer` deutlich unter base |
 | 5 | nord2-01, Debian | `stt --backend faster-whisper --model small --audio runtime/bench/probe.wav --reference docs/bench/referenztext-de.txt` | Vergleich mit 4 |
-| 6 | nord2-01, Debian | `pose --duration 60` (synthetisch, keine Person) | Grundlast |
-| 7 | nord2-01, Debian | `pose --source http://<nord2-02>:8080/video --duration 120` mit Person im Bild vor nord2-02 | `fps` ≥ 8, `person_ratio` hoch |
-| 8 | nord2-01, Debian | wie 7 mit `--model runtime/models/pose_landmarker_full.task` | Vergleich lite/full |
-| 9 | nord2-01, Debian | wie 7 mit `--duration 1800` | `fps` nach 30 min nicht unter 70 % des Anfangs, Temperatur |
+| 6 | nord2-02, Debian | `pose --duration 60` (synthetisch, keine Person, ohne Kamera) | Grundlast |
+| 7 | nord2-02, Debian | `pose --source http://127.0.0.1:8080/video --duration 120`, Person bewegt sich im Bild | `fps` ≥ 8, `person_ratio` hoch |
+| 8 | nord2-02, Debian | wie 7 mit `--model runtime/models/pose_landmarker_full.task` | Vergleich lite/full |
+| 9 | nord2-02, Debian | wie 7 mit `--duration 1800` | `fps` nach 30 min nicht unter 70 % des Anfangs, Temperatur |
 
 Hinweise:
 
@@ -129,9 +138,6 @@ Hinweise:
   `termux-battery-status` (Termux:API) wenigstens die Akkutemperatur.
 - Fehlt beim Import eine `lib….so` (z. B. `libEGL.so.1`, `libgthread-2.0.so.0`): `setup-sensors.sh` erneut starten, es nennt die fehlenden Pakete.
 - Mikrofon bleibt bei −120 dBFS → Mikrofon-Berechtigung für Termux erteilen.
-- `capture_ms` in den Pose-Messungen enthält die WLAN-Übertragung; im
-  späteren Betrieb wertet das Kamerahandy selbst aus (D8). Dafür braucht
-  nord2-02 dann ebenfalls Debian-proot – erst nach M1.1 entscheiden.
 - faster-whisper lädt das Modell beim ersten Lauf von Hugging Face (Internet
   nötig, danach lokal zwischengespeichert).
 
