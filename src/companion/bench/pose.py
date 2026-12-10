@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from companion.core.events import utc_now
+from companion.core.sensor_schema import SchemaError
 from companion.perception.schema import Pose
 
 from .common import ThermalLog, stats_dict
@@ -115,6 +116,7 @@ class MediaPipePoseDetector:
             )
         self.mp = mp
         self.sensor = sensor
+        self.schema_errors = 0
         self.name = f"mediapipe-{mp.__version__}/{model.stem}"
         vision = mp.tasks.vision
         options = vision.PoseLandmarkerOptions(
@@ -142,8 +144,8 @@ class MediaPipePoseDetector:
                 if index < len(result.pose_world_landmarks)
                 else None
             )
-            poses.append(
-                Pose(
+            try:
+                pose = Pose(
                     sensor=self.sensor,
                     captured_at=captured_at,
                     person_index=index,
@@ -152,7 +154,13 @@ class MediaPipePoseDetector:
                     landmarks=[_point(p) for p in points],
                     world_landmarks=[_point(p) for p in world] if world else None,
                 )
-            )
+            except SchemaError as error:
+                # Messung nicht abbrechen; Fehler zählen und einmal melden.
+                self.schema_errors += 1
+                if self.schema_errors == 1:
+                    log.warning("Pose passt nicht zum Schema: %s", error)
+                continue
+            poses.append(pose)
         return poses
 
     def close(self) -> None:
@@ -223,6 +231,7 @@ def measure(
         "frames_with_person": with_person,
         "person_ratio": round(with_person / measured, 3) if measured else None,
         "pose_payload_bytes": stats_dict(payload_bytes, 0),
+        "schema_errors": getattr(detector, "schema_errors", 0),
     }
 
 

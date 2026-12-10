@@ -115,7 +115,7 @@ def test_pose_payload_is_small_and_named():
         ("vision.pose", pose_data(schema=2), "Sensorschema-Version"),
         ("vision.pose", pose_data(extra=1), "Unbekannte Felder: extra"),
         ("vision.pose", pose_data(landmarks=points(count=17)), "33 Punkte"),
-        ("vision.pose", pose_data(landmarks=points(x=5.0)), "außerhalb"),
+        ("vision.pose", pose_data(landmarks=points(x=50.0)), "außerhalb"),
         ("vision.pose", pose_data(landmarks=[1] * 33), "Objekt"),
         ("vision.pose", pose_data(image_width=0), "image_width"),
         ("vision.pose", pose_data(position=[1, 2, 3]), "unknown"),
@@ -197,3 +197,9 @@ def test_pose_payload_is_small_and_named():
 def test_invalid_data_rejected(name, data, message):
     with pytest.raises(SchemaError, match=message):
         parse_sensor_event(name, data)
+
+
+def test_pose_accepts_points_estimated_outside_the_image():
+    # Halbkörper im Bild: Füße liegen geschätzt weit unterhalb (wie auf nord2-02).
+    pose = Pose(**pose_data(landmarks=points(x=-0.3, y=2.6)))
+    assert pose.landmark("left_ankle").y == 2.6

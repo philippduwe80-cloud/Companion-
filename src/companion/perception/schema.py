@@ -66,8 +66,10 @@ POSE_LANDMARK_NAMES: tuple[str, ...] = (
 )
 POSE_LANDMARK_COUNT = len(POSE_LANDMARK_NAMES)
 
-# Spielraum für normierte Bildkoordinaten außerhalb des Bildes.
-_IMAGE_MARGIN = 1.0
+# Spielraum für normierte Bildkoordinaten außerhalb des Bildes. MediaPipe
+# schätzt verdeckte Punkte (z. B. Füße bei Halbkörper im Bild) teils weit
+# außerhalb; erst das Zehnfache der Bildgröße gilt als unsinnig.
+_IMAGE_MARGIN = 10.0
 
 # Gewissheit einer Position (CLAUDE.md 5.2).
 POSITION_STATUS = ("observed", "assumed", "unknown")
