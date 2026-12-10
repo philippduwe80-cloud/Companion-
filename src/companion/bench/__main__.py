@@ -72,7 +72,8 @@ def build_parser() -> argparse.ArgumentParser:
     pose.add_argument(
         "--protocol",
         action="store_true",
-        help="je Bild eine Zeile in <out>/pose-<zeit>/protocol.jsonl",
+        help="Protokoll in <out>/pose-<zeit>/protocol.jsonl "
+        "(je Bild, mit --snapshot-every nur für diese Bilder)",
     )
     pose.add_argument(
         "--snapshot-every",

@@ -341,6 +341,22 @@ def test_recorder_writes_protocol_without_snapshots(tmp_path):
     assert info["snapshots"] == 0
 
 
+def test_recorder_protocol_follows_snapshot_interval(tmp_path):
+    from companion.bench.pose_protocol import PoseRecorder
+
+    recorder = PoseRecorder(tmp_path, protocol=True, snapshot_every=50)
+    for index in range(1, 151):
+        recorder(index, FakeFrame(), [], 70.0, index / 10)
+    info = recorder.close()
+    frames = [
+        json.loads(line)["frame"]
+        for line in (tmp_path / info["directory"] / "protocol.jsonl")
+        .read_text()
+        .splitlines()
+    ]
+    assert frames == [50, 100, 150]
+
+
 def test_pose_summary_without_visible_points():
     from companion.bench.pose_protocol import pose_summary
 

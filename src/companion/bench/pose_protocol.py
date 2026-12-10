@@ -1,8 +1,10 @@
 """Protokoll und Skelett-Bilder für die Pose-Messung (nur Test/Diagnose).
 
-``--protocol`` schreibt je Bild eine JSON-Zeile: wann, wie schnell, wie viele
+``--protocol`` schreibt eine JSON-Zeile je Bild: wann, wie schnell, wie viele
 Personen und alle 33 Punkte mit Sichtbarkeit. ``--snapshot-every N``
-speichert jedes N-te Bild mit eingezeichnetem Skelett als JPEG.
+speichert jedes N-te Bild mit eingezeichnetem Skelett als JPEG; zusammen mit
+``--protocol`` gibt es dann auch nur für diese Bilder eine Protokollzeile,
+passend zu den JPEGs.
 
 Achtung Datenschutz (CLAUDE.md §8): Die Bilder zeigen die Kamera-Szene und
 sind nur für die Prüfung gedacht – nach der Auswertung löschen.
@@ -118,7 +120,8 @@ class PoseRecorder:
         self, index: int, rgb, poses: list[Pose], detect_ms: float, t_s: float
     ) -> None:
         self.frames += 1
-        if self._file is not None:
+        selected = not self.snapshot_every or index % self.snapshot_every == 0
+        if self._file is not None and selected:
             record = {
                 "frame": index,
                 "t_s": round(t_s, 3),
@@ -127,7 +130,7 @@ class PoseRecorder:
                 "poses": [pose_summary(pose) for pose in poses],
             }
             self._file.write(json.dumps(record, ensure_ascii=False) + "\n")
-        if self.snapshot_every and index % self.snapshot_every == 0:
+        if self.snapshot_every and selected and self.cv2 is not None:
             self._snapshot(index, rgb, poses, detect_ms)
 
     def _snapshot(self, index, rgb, poses, detect_ms) -> None:

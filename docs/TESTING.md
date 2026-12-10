@@ -134,11 +134,12 @@ Alle Ergebnisse landen im selben `runtime/bench/`:
 
 Hinweise:
 
-- `--protocol` schreibt je Bild eine Zeile nach
+- `--protocol` schreibt eine Zeile je Bild nach
   `runtime/bench/pose-<zeit>/protocol.jsonl` (Zeit, Erkennungsdauer, Anzahl
   Personen, sichtbare Punkte, Rahmen, alle 33 Punkte mit Sichtbarkeit).
   `--snapshot-every 50` legt dort jedes 50. Bild mit eingezeichnetem Skelett
-  ab (grün = gesehen, orange = geschätzt). Die Bilder zeigen die Szene: nach
+  ab (grün = gesehen, orange = geschätzt); das Protokoll enthält dann nur
+  diese Bilder. Die Bilder zeigen die Szene: nach
   der Auswertung löschen. Beides kostet etwas Zeit; für reine Leistungswerte
   (Messung 8 und 9) ohne diese Schalter messen.
 
