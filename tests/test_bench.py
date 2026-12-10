@@ -295,3 +295,12 @@ def test_info_cli(tmp_path, capsys):
 def test_stream_reader_on_bytesio():
     result = mic.measure_stream(io.BytesIO(pcm([0] * 3200)), 16000, duration=5)
     assert result["audio_s"] == 0.2
+
+
+def test_default_paths_do_not_depend_on_cwd(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    args = cli.build_parser().parse_args(["pose"])
+    root = cli.project_root()
+    assert (root / "pyproject.toml").is_file()
+    assert args.out == str(root / "runtime/bench")
+    assert args.model == str(root / "runtime/models/pose_landmarker_lite.task")

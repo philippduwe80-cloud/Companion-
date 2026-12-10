@@ -14,12 +14,22 @@ from . import common
 log = logging.getLogger("companion.bench")
 
 
+def project_root() -> Path:
+    """Projektordner (Checkout), damit Standardpfade vom aktuellen Ordner
+    unabhängig sind. Ohne Checkout (installiertes Paket): aktueller Ordner."""
+    root = Path(__file__).resolve().parents[3]
+    return root if (root / "pyproject.toml").is_file() else Path.cwd()
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="python -m companion.bench",
         description="Messungen für M1.1 (Ergebnis als JSON unter --out).",
     )
-    parser.add_argument("--out", default="runtime/bench", help="Ergebnisordner")
+    root = project_root()
+    parser.add_argument(
+        "--out", default=str(root / "runtime/bench"), help="Ergebnisordner"
+    )
     parser.add_argument("-v", "--verbose", action="store_true")
     sub = parser.add_subparsers(dest="benchmark", required=True)
 
@@ -53,7 +63,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     pose = sub.add_parser("pose", help="Pose-Erkennung messen (MediaPipe)")
     pose.add_argument("--source", default="synthetic")
-    pose.add_argument("--model", default="runtime/models/pose_landmarker_lite.task")
+    pose.add_argument(
+        "--model", default=str(root / "runtime/models/pose_landmarker_lite.task")
+    )
     pose.add_argument("--width", type=int, default=640)
     pose.add_argument("--duration", type=float, default=60.0)
     pose.add_argument("--num-poses", type=int, default=1)
