@@ -25,7 +25,6 @@ import math
 import os
 import queue
 import re
-import shlex
 import socket
 import subprocess
 import tempfile
@@ -38,13 +37,14 @@ import wave
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any, BinaryIO, Protocol
+from typing import Any, Protocol
 
 from companion.core.sensor_schema import SchemaError
 from companion.voice.schema import Transcript
+from companion.voice.sources import AudioSource, SourceError, open_audio_source
 
 from .common import ThermalLog, stats_dict
-from .mic import SAMPLE_WIDTH, default_command, levels
+from .mic import SAMPLE_WIDTH, levels
 from .stt import FasterWhisperBackend, WhisperCppBackend, word_error_rate
 
 log = logging.getLogger(__name__)
@@ -487,7 +487,7 @@ class Transcriber(threading.Thread):
 
 
 def measure(
-    stream: BinaryIO,
+    source: AudioSource,
     transcriber: Transcriber,
     duration: float,
     vad: EnergyVad,
@@ -497,7 +497,6 @@ def measure(
     drain_timeout: float = 120.0,
 ) -> dict[str, Any]:
     """Liest ``duration`` Sekunden Audio, schneidet Äußerungen, wertet live aus."""
-    chunk_bytes = int(RATE * vad.chunk_ms / 1000) * SAMPLE_WIDTH
     started = clock()
     wall_start = now()
     last = started
@@ -528,9 +527,9 @@ def measure(
         )
 
     while clock() - started < duration:
-        chunk = stream.read(chunk_bytes)
+        audio = source.read(vad.chunk_ms)
         current = clock()
-        if not chunk:
+        if audio is None:
             log.warning("Audioquelle beendet nach %.1f s", current - started)
             break
         if received:
@@ -538,6 +537,7 @@ def measure(
         else:
             first_chunk_s = current - started
         last = current
+        chunk = audio.pcm
         received += len(chunk)
         rms, _ = levels(chunk)
         cut = vad.feed(chunk, rms, received / SAMPLE_WIDTH / RATE)
@@ -654,38 +654,27 @@ def run(args) -> dict[str, Any]:
         backend, args.language, on_result=on_result, coalesce=not args.no_coalesce
     )
     vad = EnergyVad(chunk_ms=args.chunk_ms, margin_db=args.margin_db)
-    command = shlex.split(args.command) if args.command else default_command(RATE)
+    spec = f"command:{args.command}" if args.command else args.source
     thermal = ThermalLog(interval=30.0)
     thermal.maybe_sample(force=True)
-    process = None
     try:
-        try:
-            process = subprocess.Popen(
-                command, stdout=subprocess.PIPE, stderr=subprocess.PIPE
-            )
-        except OSError as error:
-            raise RuntimeError(
-                f"Audioquelle nicht startbar ({error}). Unter Termux: "
-                "sh scripts/termux/setup-audio.sh"
-            ) from error
-        watchdog = threading.Timer(args.duration + 10, process.kill)
-        watchdog.daemon = True
-        watchdog.start()
+        source = open_audio_source(spec, RATE)
+        source.open()
+    except SourceError as error:
+        backend.close()
+        if protocol is not None:
+            protocol.close()
+        raise RuntimeError(str(error)) from error
+    # Liefert die Quelle gar nichts, blockiert read(); dann Quelle beenden.
+    watchdog = threading.Timer(args.duration + 10, source.close)
+    watchdog.daemon = True
+    watchdog.start()
+    try:
         transcriber.start()
-        try:
-            result = measure(
-                process.stdout, transcriber, args.duration, vad, thermal=thermal
-            )
-        finally:
-            watchdog.cancel()
+        result = measure(source, transcriber, args.duration, vad, thermal=thermal)
     finally:
-        if process is not None:
-            process.terminate()
-            try:
-                process.communicate(timeout=5)
-            except subprocess.TimeoutExpired:
-                process.kill()
-                process.communicate()
+        watchdog.cancel()
+        source.close()
         if transcriber.is_alive():
             transcriber.stop()
             transcriber.join(5)

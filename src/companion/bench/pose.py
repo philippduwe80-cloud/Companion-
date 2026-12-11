@@ -20,6 +20,12 @@ from typing import Any, Protocol
 from companion.core.events import utc_now
 from companion.core.sensor_schema import SchemaError
 from companion.perception.schema import Pose
+from companion.perception.sources import (
+    IMAGE_SUFFIXES,
+    SourceError,
+    import_cv,
+    open_frame_source,
+)
 
 from .common import VENV_HINT, ThermalLog, stats_dict
 from .pose_protocol import PoseRecorder
@@ -40,63 +46,9 @@ class Detector(Protocol):
 
 def _import_cv():
     try:
-        import cv2
-        import numpy
-    except ImportError as error:
-        raise RuntimeError(f"OpenCV/numpy fehlen. {VENV_HINT}") from error
-    return cv2, numpy
-
-
-def synthetic_frames(width: int, height: int, seed: int = 1) -> Iterator[Any]:
-    """Endlose Rauschbilder (RGB) ohne Person."""
-    _, numpy = _import_cv()
-    generator = numpy.random.default_rng(seed)
-    frames = [
-        generator.integers(0, 255, (height, width, 3), dtype=numpy.uint8)
-        for _ in range(8)
-    ]
-    index = 0
-    while True:
-        yield frames[index % len(frames)]
-        index += 1
-
-
-IMAGE_SUFFIXES = (".jpg", ".jpeg", ".png")
-
-
-def _resize(cv2, frame, width: int | None):
-    if width and frame.shape[1] != width:
-        height = round(frame.shape[0] * width / frame.shape[1])
-        frame = cv2.resize(frame, (width, height))
-    return frame
-
-
-def image_frames(path: str, width: int | None) -> Iterator[Any]:
-    """Ein Foto endlos wiederholt (z. B. eigenes Foto, um Personen zu messen)."""
-    cv2, _ = _import_cv()
-    frame = cv2.imread(path)
-    if frame is None:
-        raise RuntimeError(f"Bild nicht lesbar: {path}")
-    rgb = cv2.cvtColor(_resize(cv2, frame, width), cv2.COLOR_BGR2RGB)
-    while True:
-        yield rgb
-
-
-def capture_frames(source: str, width: int | None) -> Iterator[Any]:
-    """Bilder (RGB) aus Videodatei, Kamera-Nummer oder Stream-URL."""
-    cv2, _ = _import_cv()
-    capture = cv2.VideoCapture(int(source) if source.isdigit() else source)
-    if not capture.isOpened():
-        raise RuntimeError(f"Quelle nicht zu öffnen: {source}")
-    try:
-        while True:
-            ok, frame = capture.read()
-            if not ok:
-                log.warning("Quelle liefert keine Bilder mehr: %s", source)
-                return
-            yield cv2.cvtColor(_resize(cv2, frame, width), cv2.COLOR_BGR2RGB)
-    finally:
-        capture.release()
+        return import_cv()
+    except SourceError as error:
+        raise RuntimeError(str(error)) from error
 
 
 class MediaPipePoseDetector:
@@ -240,13 +192,17 @@ def measure(
 
 
 def run(args) -> dict[str, Any]:
-    if args.source == "synthetic":
-        frames = synthetic_frames(args.width, round(args.width * 3 / 4))
-    elif args.source.lower().endswith(IMAGE_SUFFIXES):
-        frames = image_frames(args.source, args.width)
-    else:
-        frames = capture_frames(args.source, args.width)
-    detector = MediaPipePoseDetector(Path(args.model), args.num_poses)
+    source = open_frame_source(args.source, args.width)
+    try:
+        source.open()
+    except SourceError as error:
+        raise RuntimeError(str(error)) from error
+    frames = (frame.rgb for frame in source.frames())
+    try:
+        detector = MediaPipePoseDetector(Path(args.model), args.num_poses)
+    except RuntimeError:
+        source.close()
+        raise
     thermal = ThermalLog(interval=30.0)
     thermal.maybe_sample(force=True)
     recorder = None
@@ -261,6 +217,7 @@ def run(args) -> dict[str, Any]:
         )
     finally:
         detector.close()
+        source.close()
         if recorder is not None:
             recording = recorder.close()
     thermal.maybe_sample(force=True)

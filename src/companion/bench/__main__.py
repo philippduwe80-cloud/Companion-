@@ -100,7 +100,13 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Rückstau einzeln statt zusammengefasst abarbeiten (Vergleich)",
     )
-    listen.add_argument("--command", help="eigene Quelle statt parec (s16le mono)")
+    listen.add_argument(
+        "--source",
+        default="parec",
+        help="Audioquelle: parec, parec:<gerät>, command:<befehl>, wav:<pfad>, "
+        "silence, tone",
+    )
+    listen.add_argument("--command", help="Kurzform für --source command:<befehl>")
     listen.add_argument(
         "--reference", help="vorgelesener Text → Wortfehlerrate über alle Äußerungen"
     )
@@ -111,7 +117,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
 
     pose = sub.add_parser("pose", help="Pose-Erkennung messen (MediaPipe)")
-    pose.add_argument("--source", default="synthetic")
+    pose.add_argument(
+        "--source",
+        default="synthetic",
+        help="synthetic, Foto (.jpg/.png), Videodatei, Kamera-Nummer oder Stream-URL",
+    )
     pose.add_argument(
         "--model", default=str(root / "runtime/models/pose_landmarker_lite.task")
     )

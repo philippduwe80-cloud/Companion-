@@ -4,6 +4,12 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
 ## [Unveröffentlicht]
 
+### Hinzugefügt (M1.2)
+- Quellen-Schnittstelle `companion.voice.sources` (PulseAudio, Befehl, WAV,
+  Mocks) und `companion.perception.sources` (Stream mit automatischer
+  Neuverbindung, Videodatei, Foto, Mocks), dokumentiert in API.md §3a.
+- `bench listen --source …` und `bench pose` nutzen die neuen Quellen.
+
 ### M1.1 abgeschlossen (2026-12-11)
 - Messbericht docs/reports/M1.1-messungen.md; Nord2 reichen für M1a.
 - `setup-audio.sh` lädt die Mikrofonquelle zuverlässig, setzt sie als

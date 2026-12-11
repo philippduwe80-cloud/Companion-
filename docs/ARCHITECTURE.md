@@ -1,6 +1,6 @@
 # Architektur
 
-Stand: M0. Ziel-Architektur siehe CLAUDE.md §5; dieses Dokument beschreibt,
+Stand: M1.2. Ziel-Architektur siehe CLAUDE.md §5; dieses Dokument beschreibt,
 was umgesetzt ist, und wie neue Module andocken.
 
 ## Verzeichnisse
@@ -37,6 +37,8 @@ docs/          Dokumentation
 | `core/sensor_schema.py` | Sensorschema: Basisklasse, Prüfhilfen, Registry, `sensor.state` |
 | `perception/schema.py` | Bilddaten: `vision.person`, `vision.pose` (33 Punkte) |
 | `voice/schema.py` | Audio/Sprache: `audio.level`, `audio.vad`, `speech.transcript` |
+| `voice/sources.py` | Audioquellen: PulseAudio, Befehl, WAV, Mocks (M1.2) |
+| `perception/sources.py` | Bildquellen: Stream mit Neuverbindung, Datei, Foto, Mocks (M1.2) |
 | `bench/` | Messskripte M1.1 (`python -m companion.bench`), schwere Pakete erst bei Bedarf |
 | `modules/` | Beispielmodule `heartbeat`, `observer` |
 

@@ -134,6 +134,50 @@ Beispiel:
            "processing_s": 1.9}}}
 ```
 
+## 3a. Sensorquellen (M1.2, Python-Schnittstelle)
+
+Kamera und Mikrofon werden über austauschbare Quellen gelesen; Dienste und
+Tests nutzen dieselbe Schnittstelle. Rohdaten bleiben im Speicher.
+
+**Audio** (`companion.voice.sources`, nur Standardbibliothek):
+
+```python
+with open_audio_source("parec") as source:  # AudioSource
+    for chunk in source.chunks(chunk_ms=50):  # AudioChunk
+        chunk.pcm, chunk.offset_s, chunk.captured_at, chunk.duration_s
+```
+
+| Kurzbeschreibung | Klasse | Zweck |
+|---|---|---|
+| `parec`, `parec:<gerät>` | `ParecSource` | PulseAudio-Mikrofon (Termux, D8) |
+| `command:<befehl>` | `CommandAudioSource` | beliebiger Befehl mit s16le mono auf stdout, z. B. ffmpeg |
+| `wav:<pfad>` | `WavFileSource` | WAV 16-bit mono, im Aufnahmetakt (Wiederholung) |
+| `silence`, `tone` | `SyntheticAudioSource` | Mock: Stille bzw. Ton/Stille-Wechsel |
+| – | `PcmSource` | Mock: PCM-Bytes aus dem Speicher |
+
+Format immer s16le mono, Standard 16 kHz. `read()` liefert `None`, wenn die
+Quelle endet; `close()` darf aus einem anderen Thread kommen (beendet ein
+blockierendes `read`). Fehler beim Öffnen: `SourceError`.
+
+**Bild** (`companion.perception.sources`, OpenCV/numpy erst beim Öffnen):
+
+```python
+with open_frame_source("http://127.0.0.1:8080/video", width=640) as source:
+    for frame in source.frames():  # Frame
+        frame.rgb, frame.index, frame.captured_at, frame.size
+```
+
+| Kurzbeschreibung | Klasse | Zweck |
+|---|---|---|
+| `http://…`, `rtsp://…` | `CaptureFrameSource` | Stream (IP Webcam), neu verbinden mit 1–30 s Wartezeit |
+| Videodatei, `0`, `1` … | `CaptureFrameSource` | Datei endet normal; Kamera-Nummer nur Linux/Tower |
+| `*.jpg`, `*.png` | `ImageFrameSource` | Foto endlos wiederholt |
+| `synthetic` | `SyntheticFrameSource` | Rauschen ohne Person (Grundlast) |
+| – | `ReplayFrameSource` | Mock: vorgegebene Bilder |
+
+`frame.rgb` ist ein RGB-Array H×W×3 (uint8). Die Auswahl der Quelle per
+Konfiguration folgt mit den Diensten (M1.3/M1.4).
+
 ## 4. Kommandozeile
 
 ```
