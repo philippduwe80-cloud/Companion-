@@ -4,6 +4,11 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
 ## [Unveröffentlicht]
 
+### M1.1 abgeschlossen (2026-12-11)
+- Messbericht docs/reports/M1.1-messungen.md; Nord2 reichen für M1a.
+- `setup-audio.sh` lädt die Mikrofonquelle zuverlässig, setzt sie als
+  Standard und verhindert den Ruhezustand.
+
 ### Hinzugefügt (M1.0)
 - Sensorschema v1 für `sensor.state`, `audio.level`, `audio.vad`,
   `speech.transcript`, `vision.person`, `vision.pose`

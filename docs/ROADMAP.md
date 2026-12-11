@@ -30,12 +30,12 @@ und geprüft sein, bevor der nächste beginnt.
 ## M1 – Teilschritte
 
 Plan: [Companion – Plan M1 (Sensorik)](https://claude.ai/artifact/619V5Lzfw6zY7fKJWTBuzz),
-Entscheidungen D7–D10.
+Entscheidungen D7–D11.
 
 | Schritt | Inhalt | Status |
 |---|---|---|
 | M1.0 | Entscheidungen D7–D10, Sensorschema, Messskripte, Einrichtungsskripte | erledigt |
-| M1.1 | Messung auf den Nord2: Pose-Bildrate, Transkriptionszeit, Mikrofon, Temperatur (docs/TESTING.md) | wartet auf Messung durch Ronny |
+| M1.1 | Messung auf den Nord2: Pose-Bildrate, Transkriptionszeit, Mikrofon, Temperatur (docs/TESTING.md) | erledigt (2026-12-11, docs/reports/M1.1-messungen.md, D11) |
 | M1.2 | Quellen-Schnittstelle: Mock, Kamera-Stream, PulseAudio-Mikrofon | offen |
 | M1.3 | Audio-Kette: Pegel, Sprachaktivität, Segmentierung, Transkription | offen |
 | M1.4 | Bild-Kette 2D: Person, Pose, relative 3D-Haltung | offen |
@@ -49,6 +49,7 @@ Entscheidungen D7–D10.
 
 - Vorgabe Ronny (2026-12-08): mit minimaler Hardware beginnen; reicht die
   Leistung der Nord2 (Messung M1.1), bleibt das Setup, sonst Tower.
+  Ergebnis M1.1: reicht (Pose lite ~8 fps, Transkription ~1 s Latenz).
 - Absicherung des Gerätenetzes (docs/SECURITY.md).
 - Verhältnis eigenes Protokoll ↔ ROS 2 (D4), mit M1b.
 - Kamera für M1b: Orbbec Gemini 2 oder Kinect (Version?), Budget.
