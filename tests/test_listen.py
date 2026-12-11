@@ -110,7 +110,9 @@ class FakeBackend:
 def test_measure_transcribes_live_and_reports():
     audio = silence(1000) + tone(1500) + silence(1000) + tone(800) + silence(1000)
     seen = []
-    transcriber = listen.Transcriber(FakeBackend(), "de", on_result=seen.append)
+    transcriber = listen.Transcriber(
+        FakeBackend(), "de", on_result=seen.append, coalesce=False
+    )
     transcriber.start()
     result = listen.measure(
         io.BytesIO(audio), transcriber, duration=60, vad=listen.EnergyVad()
@@ -177,7 +179,12 @@ FAKE_SERVER = textwrap.dedent(
     class Handler(http.server.BaseHTTPRequestHandler):
         def do_POST(self):
             body = self.rfile.read(int(self.headers["Content-Length"]))
-            ok = b"RIFF" in body and b'name="response_format"' in body
+            ok = (
+                b"RIFF" in body
+                and b'name="response_format"' in body
+                and b'name="audio_ctx"' in body
+                and "-sns" in sys.argv
+            )
             answer = {"text": " hallo  welt "} if ok else {"error": "kaputt"}
             data = json.dumps(answer).encode()
             self.send_response(200)
@@ -288,3 +295,62 @@ def test_listen_cli_without_protocol_keeps_no_text(tmp_path, fake_server):
     result = json.loads(next(out.glob("listen-*.json")).read_text())
     assert "text" not in result["transcripts"][0]
     assert not [p for p in out.glob("listen-*") if p.is_dir()]
+
+
+def test_audio_ctx_scales_with_length():
+    assert listen.audio_ctx_for(1.5) == listen.CTX_MIN
+    assert listen.audio_ctx_for(10.0) == 10 * 50 + listen.CTX_MARGIN
+    assert listen.audio_ctx_for(40.0) == listen.CTX_MAX
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("", True),
+        ("*Klingeln*", True),
+        ("* Musik *", True),
+        ("[Musik] (Lachen)", True),
+        ("...", True),
+        ("Ah...", False),
+        ("Hallo *Klingeln*", False),
+        ("Kommt nicht hinterher.", False),
+    ],
+)
+def test_is_non_speech(text, expected):
+    assert listen.is_non_speech(text) is expected
+
+
+def test_transcriber_coalesces_backlog_and_drops_noise_text():
+    from datetime import UTC, datetime
+
+    class Recorder(FakeBackend):
+        def __init__(self):
+            super().__init__()
+            self.lengths = []
+
+        def transcribe_pcm(self, pcm, language):
+            self.lengths.append(len(pcm))
+            return "*Klingeln*" if len(self.lengths) == 2 else "drei worte hier"
+
+    backend = Recorder()
+    transcriber = listen.Transcriber(backend, "de")
+    now = datetime.now(UTC)
+    for i in (1, 2, 3):
+        transcriber.submit(listen.Utterance(i, b"\1\0" * 16000, i, i + 1, now, now))
+    transcriber.stop()
+    transcriber.run()  # im Test-Thread: alle drei liegen schon bereit
+    assert len(backend.lengths) == 1
+    gap = int(listen.RATE * listen.GAP_S) * 2
+    assert backend.lengths[0] == 3 * 32000 + 2 * gap
+    (record,) = transcriber.results
+    assert record["merged"] == 3 and record["audio_s"] == 3.0
+    assert record["text"] == "drei worte hier"
+
+    transcriber = listen.Transcriber(backend, "de", coalesce=False)
+    for i in (1, 2):
+        transcriber.submit(listen.Utterance(i, b"\1\0" * 160, i, i + 1, now, now))
+    transcriber.stop()
+    transcriber.run()
+    assert [r["merged"] for r in transcriber.results] == [1, 1]
+    assert transcriber.non_speech == 1
+    assert transcriber.results[0]["text"] == ""

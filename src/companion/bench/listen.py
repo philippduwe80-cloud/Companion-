@@ -21,8 +21,10 @@ from __future__ import annotations
 import io
 import json
 import logging
+import math
 import os
 import queue
+import re
 import shlex
 import socket
 import subprocess
@@ -48,6 +50,25 @@ from .stt import FasterWhisperBackend, WhisperCppBackend, word_error_rate
 log = logging.getLogger(__name__)
 
 RATE = 16000
+GAP_S = 0.3  # Stille zwischen zusammengefassten Äußerungen
+# Whisper-Encoder: 1500 Positionen = 30 s, also 50 je Sekunde.
+CTX_PER_S = 50
+CTX_MARGIN = 128
+CTX_MIN = 256
+CTX_MAX = 1500
+# Geräuschbeschreibungen statt Sprache, z. B. "*Klingeln*", "[Musik]", "(Lachen)".
+_NON_SPEECH = re.compile(r"^(\s*([*\[(♪].*?[*\])♪]|[.…,!?♪-]+)\s*)*$")
+
+
+def audio_ctx_for(seconds: float) -> int:
+    """Encoder-Kontext passend zur Länge statt immer 30 s (spart Rechenzeit)."""
+    needed = math.ceil(seconds * CTX_PER_S) + CTX_MARGIN
+    return max(CTX_MIN, min(CTX_MAX, needed))
+
+
+def is_non_speech(text: str) -> bool:
+    """Leer oder nur Geräuschbeschreibungen/Satzzeichen."""
+    return bool(_NON_SPEECH.match(text))
 
 
 # --- Sprachabschnitte (VAD) -------------------------------------------------
@@ -186,6 +207,8 @@ class WhisperServerBackend:
         language: str,
         port: int = 8178,
         start_timeout: float = 120.0,
+        auto_ctx: bool = True,
+        suppress_non_speech: bool = True,
     ):
         self.binary = binary
         self.model = model
@@ -193,12 +216,15 @@ class WhisperServerBackend:
         self.language = language
         self.port = port
         self.start_timeout = start_timeout
+        self.auto_ctx = auto_ctx
+        self.suppress_non_speech = suppress_non_speech
         self.name = f"whisper-server/{Path(model).name}"
         self.url = f"http://127.0.0.1:{port}/inference"
         self.process: subprocess.Popen | None = None
         self._log = None
 
     def command(self) -> list[str]:
+        extra = ["-sns"] if self.suppress_non_speech else []
         return [
             self.binary,
             "-m",
@@ -212,6 +238,7 @@ class WhisperServerBackend:
             "127.0.0.1",
             "--port",
             str(self.port),
+            *extra,
         ]
 
     def load(self) -> None:
@@ -241,8 +268,12 @@ class WhisperServerBackend:
         raise RuntimeError(f"whisper-server nicht bereit nach {self.start_timeout} s")
 
     def transcribe_pcm(self, pcm: bytes, language: str) -> str:
+        fields = {"temperature": "0.0", "response_format": "json"}
+        if self.auto_ctx:
+            seconds = len(pcm) / SAMPLE_WIDTH / RATE
+            fields["audio_ctx"] = str(audio_ctx_for(seconds))
         body, content_type = multipart(
-            {"temperature": "0.0", "response_format": "json"},
+            fields,
             ("file", "utterance.wav", wav_bytes(pcm)),
         )
         request = urllib.request.Request(
@@ -343,6 +374,7 @@ class Transcriber(threading.Thread):
         queue_size: int = 8,
         clock=time.monotonic,
         on_result=None,
+        coalesce: bool = True,
     ):
         super().__init__(name="transcriber", daemon=True)
         self.backend = backend
@@ -355,6 +387,8 @@ class Transcriber(threading.Thread):
         self.errors = 0
         self.schema_errors = 0
         self.max_backlog = 0
+        self.non_speech = 0
+        self.coalesce = coalesce
 
     def submit(self, utterance: Utterance) -> None:
         utterance.queued_at = self.clock()
@@ -369,51 +403,87 @@ class Transcriber(threading.Thread):
     def stop(self) -> None:
         self.queue.put(None)
 
+    def _next_batch(self) -> tuple[list[Utterance], bool]:
+        """Wartet auf eine Äußerung und nimmt alle schon wartenden mit.
+
+        Liegt ein Rückstau vor, wird er in einer Anfrage erledigt statt
+        einzeln (jede Anfrage kostet eine feste Grundzeit).
+        Rückgabe: (Äußerungen, Ende erreicht).
+        """
+        first = self.queue.get()
+        if first is None:
+            return [], True
+        batch = [first]
+        while self.coalesce:
+            try:
+                item = self.queue.get_nowait()
+            except queue.Empty:
+                break
+            if item is None:
+                return batch, True
+            batch.append(item)
+        return batch, False
+
     def run(self) -> None:
-        while True:
-            utterance = self.queue.get()
-            if utterance is None:
-                return
-            started = self.clock()
-            try:
-                text = self.backend.transcribe_pcm(utterance.pcm, self.language)
-            except RuntimeError as error:
-                self.errors += 1
-                log.error("Transkription fehlgeschlagen: %s", error)
-                continue
-            finally:
+        finished = False
+        while not finished:
+            batch, finished = self._next_batch()
+            if batch:
+                self._process(batch)
+
+    def _process(self, batch: list[Utterance]) -> None:
+        gap = b"\0" * int(RATE * GAP_S) * SAMPLE_WIDTH
+        pcm = gap.join(u.pcm for u in batch)
+        first, last = batch[0], batch[-1]
+        audio_s = sum(u.end_s - u.start_s for u in batch)
+        started = self.clock()
+        try:
+            text = self.backend.transcribe_pcm(pcm, self.language)
+        except RuntimeError as error:
+            self.errors += 1
+            log.error("Transkription fehlgeschlagen: %s", error)
+            return
+        finally:
+            pcm = b""
+            for utterance in batch:
                 utterance.pcm = b""  # Rohaudio sofort verwerfen
-            done = self.clock()
-            processing = done - started
-            record = {
-                "index": utterance.index,
-                "start_s": round(utterance.start_s, 2),
-                "audio_s": round(utterance.end_s - utterance.start_s, 2),
-                "processing_s": round(processing, 3),
-                "rtf": round(
-                    processing / max(utterance.end_s - utterance.start_s, 1e-6), 3
-                ),
-                "wait_s": round(started - utterance.queued_at, 3),
-                "latency_s": round(done - utterance.queued_at, 3),
-                "peak_rms_dbfs": round(utterance.peak_rms_dbfs, 1),
-                "text": text,
-            }
-            try:
-                Transcript(
-                    sensor="bench/microphone",
-                    captured_at=utterance.started_at.isoformat(),
-                    text=text,
-                    language=self.language,
-                    ended_at=utterance.ended_at.isoformat(),
-                    model=self.backend.name,
-                    processing_s=round(processing, 3),
-                )
-            except SchemaError as error:
-                self.schema_errors += 1
-                log.warning("Transkript passt nicht zum Schema: %s", error)
-            self.results.append(record)
-            if self.on_result is not None:
-                self.on_result(record)
+        done = self.clock()
+        processing = done - started
+        non_speech = is_non_speech(text)
+        if non_speech:
+            self.non_speech += 1
+            text = ""
+        record = {
+            "index": first.index,
+            "merged": len(batch),
+            "start_s": round(first.start_s, 2),
+            "audio_s": round(audio_s, 2),
+            "processing_s": round(processing, 3),
+            "rtf": round(processing / max(audio_s, 1e-6), 3),
+            "wait_s": round(started - first.queued_at, 3),
+            "latency_s": round(done - first.queued_at, 3),
+            # Latenz der letzten Äußerung im Stapel (Ende Sprechen → Text).
+            "latency_last_s": round(done - last.queued_at, 3),
+            "peak_rms_dbfs": round(max(u.peak_rms_dbfs for u in batch), 1),
+            "non_speech": non_speech,
+            "text": text,
+        }
+        try:
+            Transcript(
+                sensor="bench/microphone",
+                captured_at=first.started_at.isoformat(),
+                text=text,
+                language=self.language,
+                ended_at=last.ended_at.isoformat(),
+                model=self.backend.name,
+                processing_s=round(processing, 3),
+            )
+        except SchemaError as error:
+            self.schema_errors += 1
+            log.warning("Transkript passt nicht zum Schema: %s", error)
+        self.results.append(record)
+        if self.on_result is not None:
+            self.on_result(record)
 
 
 def measure(
@@ -495,7 +565,7 @@ def measure(
         "noise_dbfs": round(vad.noise_dbfs, 1),
         "utterances": count,
         "speech_s": round(speech_s, 2),
-        "transcribed": len(results),
+        "transcribed": sum(r["merged"] for r in results),
         "dropped": transcriber.dropped,
         "errors": transcriber.errors,
         "pending_at_end": pending,
@@ -503,6 +573,9 @@ def measure(
         "processing_s": stats_dict([r["processing_s"] for r in results]),
         "rtf": stats_dict([r["rtf"] for r in results], 3),
         "latency_s": stats_dict([r["latency_s"] for r in results]),
+        "non_speech": transcriber.non_speech,
+        "batches": len(results),
+        "latency_last_s": stats_dict([r["latency_last_s"] for r in results]),
         "schema_errors": transcriber.schema_errors,
         "transcripts": results,
     }
@@ -532,7 +605,12 @@ def build_backend(args) -> LiveBackend:
     threads = args.threads or min(4, os.cpu_count() or 4)
     if args.backend == "whisper-server":
         return WhisperServerBackend(
-            args.whisper_server, args.model, threads, args.language, args.port
+            args.whisper_server,
+            args.model,
+            threads,
+            args.language,
+            args.port,
+            auto_ctx=not args.full_ctx,
         )
     if args.backend == "whisper.cpp":
         return FileBackend(WhisperCppBackend(args.whisper_cli, args.model, threads))
@@ -554,18 +632,21 @@ def run(args) -> dict[str, Any]:
 
     def on_result(record: dict[str, Any]) -> None:
         log.info(
-            "→ [%d] %.1f s Audio, %.2f s Rechenzeit (RTF %.2f), Latenz %.2f s: %s",
+            "→ [%d%s] %.1f s Audio, %.2f s Rechenzeit (RTF %.2f), Latenz %.2f s: %s",
             record["index"],
+            f"+{record['merged'] - 1}" if record["merged"] > 1 else "",
             record["audio_s"],
             record["processing_s"],
             record["rtf"],
             record["latency_s"],
-            record["text"] or "(leer)",
+            record["text"] or ("(Geräusch)" if record["non_speech"] else "(leer)"),
         )
         if protocol is not None:
             protocol(record)
 
-    transcriber = Transcriber(backend, args.language, on_result=on_result)
+    transcriber = Transcriber(
+        backend, args.language, on_result=on_result, coalesce=not args.no_coalesce
+    )
     vad = EnergyVad(chunk_ms=args.chunk_ms, margin_db=args.margin_db)
     command = shlex.split(args.command) if args.command else default_command(RATE)
     thermal = ThermalLog(interval=30.0)

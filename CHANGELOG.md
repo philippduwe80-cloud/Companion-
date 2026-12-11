@@ -20,6 +20,9 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
   whisper.cpp-Server (Modell bleibt geladen) mit Rechenzeit, RTF, Latenz,
   Rückstau und WER; `build-whisper-cpp.sh` baut zusätzlich `whisper-server`.
   Audio-Messungen 2–4 in TESTING.md nutzen jetzt diese Live-Kette.
+- `bench listen` schneller: Encoder-Kontext passend zur Äußerungslänge
+  (`audio_ctx`), Rückstau wird zusammengefasst, Geräuschtexte unterdrückt
+  (`-sns`); Vergleichsschalter `--full-ctx`, `--no-coalesce`.
 - Nur ein Checkout: Debian-proot nutzt den Termux-Checkout mit,
   `setup-sensors.sh` legt `~/Companion` in Debian als Verweis an. Audio wird
   auf nord2-01 gemessen, die Videoauswertung auf nord2-02 selbst (Debian dort

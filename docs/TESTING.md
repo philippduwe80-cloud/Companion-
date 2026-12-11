@@ -144,6 +144,15 @@ Hinweise:
   (Standard 12; kleiner = empfindlicher). `noise_dbfs` im Ergebnis zeigt das
   gemessene Grundrauschen. Rohaudio wird nicht gespeichert; Texte nur mit
   `--protocol` (nach der Auswertung löschen).
+- Rechenzeit: Whisper rechnet sonst jede Äußerung als 30-s-Fenster (feste
+  Grundzeit von ca. 3 s auch für 1 s Sprache). `listen` schickt deshalb je
+  Äußerung einen passenden `audio_ctx` und fasst einen Rückstau zu einer
+  Anfrage zusammen (`merged` im Protokoll). Geräuschtexte wie „*Klingeln*“
+  werden unterdrückt (`-sns`) bzw. als `non_speech` gezählt. Zum Vergleich:
+  `--full-ctx`, `--no-coalesce`.
+- Kombi-Test auf nord2-02 (Ton von IP Webcam statt eigenem Mikro, Audio in
+  der App einschalten, `pkg install ffmpeg`):
+  `--command "ffmpeg -loglevel error -i http://127.0.0.1:8080/audio.wav -f s16le -ac 1 -ar 16000 -"`.
 
 - `--protocol` schreibt eine Zeile je Bild nach
   `runtime/bench/pose-<zeit>/protocol.jsonl` (Zeit, Erkennungsdauer, Anzahl

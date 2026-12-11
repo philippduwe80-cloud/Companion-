@@ -90,6 +90,16 @@ def build_parser() -> argparse.ArgumentParser:
     listen.add_argument(
         "--margin-db", type=float, default=12.0, help="VAD: dB über Grundrauschen"
     )
+    listen.add_argument(
+        "--full-ctx",
+        action="store_true",
+        help="immer 30-s-Fenster rechnen (langsamer, nur zum Vergleich)",
+    )
+    listen.add_argument(
+        "--no-coalesce",
+        action="store_true",
+        help="Rückstau einzeln statt zusammengefasst abarbeiten (Vergleich)",
+    )
     listen.add_argument("--command", help="eigene Quelle statt parec (s16le mono)")
     listen.add_argument(
         "--reference", help="vorgelesener Text → Wortfehlerrate über alle Äußerungen"
