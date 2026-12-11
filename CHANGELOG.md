@@ -4,6 +4,39 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
 ## [Unveröffentlicht]
 
+### M1.1 abgeschlossen (2026-12-11)
+- Messbericht docs/reports/M1.1-messungen.md; Nord2 reichen für M1a.
+- `setup-audio.sh` lädt die Mikrofonquelle zuverlässig, setzt sie als
+  Standard und verhindert den Ruhezustand.
+
+### Hinzugefügt (M1.0)
+- Sensorschema v1 für `sensor.state`, `audio.level`, `audio.vad`,
+  `speech.transcript`, `vision.person`, `vision.pose`
+  (`core/sensor_schema.py`, `perception/schema.py`, `voice/schema.py`);
+  der Server weist ungültige Sensordaten mit `error` ab.
+- Messskripte `python -m companion.bench {info,thermal,mic,stt,pose}` für M1.1
+  und Referenztext `docs/bench/referenztext-de.txt`.
+- Einrichtungsskripte `scripts/termux/setup-audio.sh`,
+  `scripts/termux/build-whisper-cpp.sh`, `scripts/proot/setup-sensors.sh`.
+- Extras `perception` und `voice` in `pyproject.toml`.
+- `bench pose --protocol` (Protokoll je Bild als JSONL) und
+  `--snapshot-every N` (jedes N-te Bild mit Skelett als JPEG, nur Test).
+- `bench listen`: Live-Spracherkennung Mikrofon → Energie-VAD →
+  whisper.cpp-Server (Modell bleibt geladen) mit Rechenzeit, RTF, Latenz,
+  Rückstau und WER; `build-whisper-cpp.sh` baut zusätzlich `whisper-server`.
+  Audio-Messungen 2–4 in TESTING.md nutzen jetzt diese Live-Kette.
+- D11: Spracherkennung mit whisper.cpp small-q8_0 als `whisper-server`;
+  Standardmodell von `bench listen` und `build-whisper-cpp.sh`.
+- `bench listen` schneller: Encoder-Kontext passend zur Äußerungslänge
+  (`audio_ctx`), Rückstau wird zusammengefasst, Geräuschtexte unterdrückt
+  (`-sns`); Vergleichsschalter `--full-ctx`, `--no-coalesce`.
+- Nur ein Checkout: Debian-proot nutzt den Termux-Checkout mit,
+  `setup-sensors.sh` legt `~/Companion` in Debian als Verweis an. Audio wird
+  auf nord2-01 gemessen, die Videoauswertung auf nord2-02 selbst (Debian dort
+  nachinstallieren, Kamera lokal über 127.0.0.1).
+- Entscheidungen D7–D10, M1-Teilschritte in ROADMAP, Sensordaten in API.md,
+  Messanleitung in TESTING.md, Rollen und M1b-Kandidaten in HARDWARE.md.
+
 ### M0-Abnahme (2026-12-08)
 - Manuelle Prüfung auf nord2-01/-02 erfolgreich, Abschlussbericht
   docs/reports/M0.md aktualisiert; M0 abgeschlossen.

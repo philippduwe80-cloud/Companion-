@@ -2,6 +2,73 @@
 
 Format: Datum – Entscheidung – Begründung – Folgen. Neue Einträge oben.
 
+## 2026-12-11 – D11: Spracherkennung whisper.cpp small-q8_0 als lokaler Dienst
+Transkription (Deutsch) mit whisper.cpp, Modell `ggml-small-q8_0.bin`
+(int8-quantisiert), als `whisper-server` auf 127.0.0.1 mit 4 Threads; der
+Encoder-Kontext wird je Äußerung an die Länge angepasst (`audio_ctx`).
+*Begründung:* Live-Messung M1.1 auf dem Nord2 (`bench listen`, 4 Threads):
+small-q8_0 RTF ≈ 0,2, Latenz 0,5–1,9 s, Referenzsätze praktisch fehlerfrei
+(WER 0,11 inkl. Zählen am Anfang); small (f16) gleich gut, aber RTF 0,73 und
+5–12 s Latenz; base schnell, aber viele Fehler („Bergbank“, „Lübeln“). Ohne
+angepassten `audio_ctx` kostet jede Äußerung ca. 3 s fest (30-s-Fenster).
+whisper.cpp läuft nativ in Termux, braucht kein Debian-proot.
+*Folgen:* `bench listen` und `build-whisper-cpp.sh` nutzen small-q8_0 als
+Standard. faster-whisper bleibt als Vergleich (Tower). Silero VAD statt des
+Energie-VAD offen (M1.2). Tonquelle IP Webcam (Kombi-Test nord2-02) hatte bis
+5 s Anlauf und einmal 10 s Hänger; Ziel bleibt das eigene Mikrofon (D8).
+*Entschieden von:* Ronny (2026-12-11).
+
+## 2026-12-08 – D10: Dashboard mit FastAPI, in Debian-proot
+Das M1-Dashboard wird gleich mit FastAPI gebaut (CLAUDE.md §6), nicht
+übergangsweise mit der Standardbibliothek.
+*Begründung:* Wunsch Ronny („gern gleich richtig“); spart einen späteren Umbau.
+*Folgen:* FastAPI braucht pydantic-core, das unter Termux nur schwer baubar
+ist. Das Dashboard läuft daher auf nord2-01 in Debian-proot (D7) und liest die
+Daten vom Server-Knoten. Das Extra `dashboard` kommt mit M1.6.
+*Entschieden von:* Ronny (2026-12-08).
+
+## 2026-12-08 – D9: M1 in zwei Stufen
+M1a: Sensorik mit vorhandener Hardware (Handykamera, 2D-Pose, Mikrofon,
+Sprachaktivität, Transkription Deutsch). M1b: RGB-D-Kamera am Tower (metrische
+Tiefe, Punktwolke, 3D-Personenposition, Mikrofonarray mit Richtung).
+*Begründung:* Die Nord2 haben keinen Tiefensensor; das M1-Ziel
+„3D-Personenposition“ ist nur mit RGB-D erreichbar. M1a lässt sich ohne Kauf
+beginnen.
+*Folgen:* M1 gilt erst nach M1b als abgenommen. Kamera für M1b offen:
+Orbbec Gemini 2 oder eine vorhandene Kinect (Treiber austauschbar).
+Transkription vorerst nur Deutsch.
+*Entschieden von:* Ronny (2026-12-08).
+
+## 2026-12-08 – D8: Sensorpfad in M1a
+Kamera: Handykamera auf nord2-02 über die App „IP Webcam“ (MJPEG über HTTP,
+proprietär, kostenlos), Auswertung auf demselben Gerät. Mikrofon: nord2-01
+über PulseAudio in Termux (`module-sles-source`, `parec`). Über das Netz gehen
+nur strukturierte Sensordaten (Schema in docs/API.md), nie Bilder oder Audio.
+*Begründung:* Android gibt ohne Root weder `/dev/video` (USB-Webcam) noch
+einen Audiostrom an Termux; die gewählten Wege funktionieren ohne Root.
+Auswertung am Gerät spart WLAN und erfüllt „kein Rohvideo speichern“ (§8).
+*Folgen:* Kamerahandy braucht Display für die App-Einrichtung. Rollen:
+nord2-01 Server + Audio, nord2-02 Kamera; Kameraposition bleibt in der
+Entwicklung variabel.
+*Entschieden von:* Ronny (2026-12-08, inkl. proprietärer Kamera-App).
+
+## 2026-12-08 – D7: Laufzeitpakete für Sensormodule in Debian-proot
+Der Kern (Protokoll, Server, Worker, Konfiguration) bleibt bei der
+Standardbibliothek (D5). Sensormodule dürfen Fremdpakete nutzen; sie sind
+optionale Extras in `pyproject.toml` (`perception`: MediaPipe, numpy/OpenCV;
+`voice`: faster-whisper) und laufen in Debian-proot bzw. später auf dem Tower.
+whisper.cpp wird nativ in Termux gebaut und als Programm aufgerufen.
+*Begründung:* Für MediaPipe und onnxruntime gibt es keine Termux-Pakete;
+Debian-proot (glibc, aarch64) nutzt die normalen Linux-Wheels von PyPI.
+MediaPipe und das mitgelieferte OpenCV brauchen dort zusätzlich EGL/GL-, glib- und X11-Bibliotheken (Liste in `setup-sensors.sh`).
+*Folgen:* Sensormodule importieren Fremdpakete erst bei Bedarf; der Kern und
+alle Tests laufen weiter ohne sie. Einrichtung: `scripts/proot/setup-sensors.sh`.
+Es gibt nur einen Checkout (in Termux); Debian-proot nutzt ihn über
+`/data/data/com.termux/files/home` (Verweis `~/Companion`) und hat nur ein
+eigenes venv (Wunsch Ronny, 2026-12-09).
+Bei Problemen in proot wird umgezogen (Tower).
+*Entschieden von:* Ronny (2026-12-08, vorläufig).
+
 ## 2026-12-08 – D6: boot.log nur für den Supervisor, App-Log rotierend
 Im Termux:Boot-Betrieb schreibt die App nicht auf stdout
 (`COMPANION_LOG_STDOUT=false`), sondern nur in die rotierende Datei
@@ -27,7 +94,7 @@ Statt ROS 2 oder eines Message-Brokers.
 Protokoll ist klein, versioniert (`schema_version`) und vollständig getestet.
 *Folgen:* Wenn ROS 2 auf dem Tower kommt, transportiert ROS 2 die Sensordaten
 (CLAUDE.md §7); dieses Protokoll bleibt für leichte Worker (Smartphones) oder
-wird über eine Brücke angebunden. Entscheidung dazu in M1.
+wird über eine Brücke angebunden. Entscheidung dazu in M1b (Tower).
 
 ## 2026-12-07 – D3: Ein Paket, Rolle per Konfiguration
 Server und Worker sind zwei Rollen desselben Pakets `companion`; die frühere

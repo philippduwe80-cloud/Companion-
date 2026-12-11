@@ -34,10 +34,18 @@ docs/          Dokumentation
 | `device/transport.py` | `LineConnection`: JSON-Zeilen über TCP, Timeouts, Keepalive |
 | `device/server.py` | `WorkerServer`: nimmt Worker an, Heartbeat-Timeout, Weiterleitung auf den Bus |
 | `device/worker.py` | `WorkerAgent`: Verbindung zum Core mit Reconnect, führt Aufgaben aus |
+| `core/sensor_schema.py` | Sensorschema: Basisklasse, Prüfhilfen, Registry, `sensor.state` |
+| `perception/schema.py` | Bilddaten: `vision.person`, `vision.pose` (33 Punkte) |
+| `voice/schema.py` | Audio/Sprache: `audio.level`, `audio.vad`, `speech.transcript` |
+| `bench/` | Messskripte M1.1 (`python -m companion.bench`), schwere Pakete erst bei Bedarf |
 | `modules/` | Beispielmodule `heartbeat`, `observer` |
 
 Abhängigkeitsrichtung: `cli → nodes → device, core, modules`; `device → core`;
-`core.tasks → device.protocol` (nur Nachrichtenformat). Keine Fremdpakete.
+`core.tasks → device.protocol` (nur Nachrichtenformat);
+`device.server → core.sensor_schema → perception.schema, voice.schema`.
+Der Kern nutzt keine Fremdpakete; nur `bench` (und ab M1.2 die
+Sensormodule) importieren MediaPipe/OpenCV/faster-whisper, und zwar erst bei
+Bedarf (D7).
 
 ## Laufzeit
 

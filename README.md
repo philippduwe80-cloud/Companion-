@@ -4,8 +4,9 @@ Modularer, lokaler (Local First), proaktiver Assistent mit mehreren vernetzten
 Geräten. Die vollständige Projektbeschreibung steht in [CLAUDE.md](CLAUDE.md),
 der Fahrplan in [docs/ROADMAP.md](docs/ROADMAP.md).
 
-**Stand:** Meilenstein M0 (Umgebung) – Kern, Gerätenetz, Konfiguration,
-Logging, Tests und CI. Noch keine Sensorik.
+**Stand:** M0 (Umgebung) fertig; M1 (Sensorik) begonnen: Sensorschema,
+Messskripte für die Handys (`python -m companion.bench`, Anleitung in
+[docs/TESTING.md](docs/TESTING.md)). Noch keine laufende Sensorik.
 
 ## Überblick
 
@@ -81,6 +82,17 @@ zusätzlich (und ohne Rotation) in `boot.log` landen. Vorlage des Boot-Skripts:
 
 Die IP-Adresse des Servers steht in `config/local.toml` (`[worker]
 server_host`) oder wird mit `COMPANION_SERVER_HOST` überschrieben.
+
+## Sensor-Pakete (ab M1)
+
+Der Kern braucht nur die Standardbibliothek. Bild- und Sprachverarbeitung
+laufen in Debian-proot mit den Extras `perception` und `voice` (D7):
+
+```sh
+sh <termux-checkout>/scripts/proot/setup-sensors.sh   # in Debian; nutzt den Termux-Checkout mit
+sh scripts/termux/setup-audio.sh           # Mikrofon in Termux
+sh scripts/termux/build-whisper-cpp.sh     # whisper.cpp in Termux
+```
 
 ## Docker (Tower/Entwicklung)
 

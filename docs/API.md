@@ -84,7 +84,57 @@ Version werden mit `error` beantwortet.
 Abonnieren mit `bus.subscribe(name)` oder `bus.subscribe("*")`. Volle Queues
 verwerfen das älteste Ereignis.
 
-## 3. Kommandozeile
+## 3. Sensordaten (Sensorschema-Version 1, ab M1)
+
+Sensordaten reisen als Worker-`event`; `payload.name` wählt das Schema,
+`payload.data` enthält die Felder, `payload.confidence` die Gesamtkonfidenz.
+Der Server prüft bekannte Sensorereignisse (`companion.core.sensor_schema`)
+und beantwortet ungültige mit `error`; andere Ereignisnamen gehen ungeprüft
+durch. Bilder und Audio werden nie übertragen.
+
+Pflichtfelder in jedem `data`:
+
+| Feld | Bedeutung |
+|---|---|
+| `sensor` | Sensor-Kennung, z. B. `nord2-02/camera0` |
+| `captured_at` | Aufnahmezeitpunkt, ISO 8601 mit Zeitzone (nicht Sendezeit) |
+| `schema` | Sensorschema-Version, `1` (Standard) |
+
+Unbekannte Felder werden abgewiesen.
+
+| Ereignis | Felder | Hinweis |
+|---|---|---|
+| `sensor.state` | `sensor_type` (`camera`, `microphone`, `depth`), `enabled`, `recording` | `recording` nur bei `enabled` |
+| `audio.level` | `rms_dbfs`, `peak_dbfs` (−120…0), `window_ms` | RMS ≤ Spitze |
+| `audio.vad` | `active`, optional `duration_s` | `duration_s` nur beim Ende (`active=false`) |
+| `speech.transcript` | `text`, `language`, `ended_at`, `model`, `processing_s` | `captured_at` = Beginn der Äußerung |
+| `vision.person` | `count` (≥ 0) | bei jeder Änderung |
+| `vision.pose` | `person_index`, `image_width`, `image_height`, `landmarks` (33 × `{x, y, z, visibility}`), optional `world_landmarks` (33 Punkte), `position` `[x, y, z]`, `position_status` | siehe unten |
+
+`vision.pose`:
+
+- `landmarks`: normierte Bildkoordinaten (0…1, x rechts, y unten), `z` relative
+  Tiefe ohne Einheit; Reihenfolge wie MediaPipe
+  (`companion.perception.schema.POSE_LANDMARK_NAMES`).
+- `world_landmarks`: Meter, Ursprung zwischen den Hüften – Haltung, nicht
+  Position im Raum.
+- `position`: Kamerakoordinaten in Metern (x rechts, y unten, z vorwärts).
+  `position_status` ist `observed` (gemessen, nur mit Tiefe), `assumed`
+  (geschätzt) oder `unknown` (dann ohne `position`). Ohne RGB-D höchstens
+  `assumed` (CLAUDE.md 5.2).
+
+Beispiel:
+
+```json
+{"type": "event", "source": "nord2-01", "payload": {
+  "name": "speech.transcript", "confidence": 0.82,
+  "data": {"sensor": "nord2-01/mic0", "captured_at": "2026-12-08T10:00:00+00:00",
+           "schema": 1, "text": "Wo liegt der Akkuschrauber?", "language": "de",
+           "ended_at": "2026-12-08T10:00:02.4+00:00", "model": "whisper.cpp/small",
+           "processing_s": 1.9}}}
+```
+
+## 4. Kommandozeile
 
 ```
 companion [--config PFAD] status            Knoten- und Ordnerstatus
@@ -96,7 +146,22 @@ companion [--config PFAD] run [--console]   Rolle aus [node] role
 Exit-Codes: 0 ok, 1 Laufzeitfehler bzw. fehlende Ordner bei `status`,
 2 Konfigurationsfehler.
 
-## 4. Geplant
+Messungen (M1.1, docs/TESTING.md):
+
+```
+python -m companion.bench [--out runtime/bench] {info,thermal,mic,stt,listen,pose} …
+```
+
+`listen` ist die Live-Kette Mikrofon (parec) → Energie-VAD → Transkription
+in einem Arbeits-Thread. Standard-Backend `whisper-server` (whisper.cpp)
+läuft als lokaler Dienst auf 127.0.0.1 (Port 8178) und behält das Modell
+geladen; Äußerungen gehen als WAV im Speicher per HTTP dorthin, ohne Datei.
+Die Backends `whisper.cpp` (whisper-cli) und `faster-whisper` nutzen je
+Äußerung eine temporäre Datei, die sofort gelöscht wird. Jedes Transkript
+wird gegen `speech.transcript` geprüft (`schema_errors`). Texte stehen nur
+mit `--protocol` im Ergebnis und in `listen-<zeit>/protocol.jsonl`.
+
+## 5. Geplant
 
 FastAPI (Verwaltung/Dashboard) und ROS-2-Topics folgen ab M1, siehe
 docs/ROADMAP.md.

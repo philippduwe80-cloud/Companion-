@@ -11,6 +11,7 @@ from companion.core.tasks import TaskManager
 from companion.device.protocol import Message, encode
 from companion.device.server import WorkerServer
 from companion.device.worker import WorkerAgent
+from companion.voice.schema import AudioLevel
 
 from .conftest import wait_until
 
@@ -86,8 +87,18 @@ def test_register_heartbeat_and_task_roundtrip(run):
         await wait_until(lambda: unknown.status == "failed")
         assert "Unbekannter Aufgabentyp" in unknown.result["error"]
 
-        await worker.send_event("audio.level", {"db": -30}, confidence=0.9)
-        await wait_until(lambda: "audio.level" in stack.event_names())
+        level = AudioLevel.now(
+            sensor="w1/mic0", rms_dbfs=-30.0, peak_dbfs=-12.0, window_ms=1000.0
+        )
+        await worker.send_event("audio.level", level.to_data(), confidence=0.9)
+        await worker.send_event("custom.thing", {"db": -30})  # kein Sensorschema
+        seen = set()
+        await wait_until(
+            lambda: (
+                seen.update(stack.event_names())
+                or {"audio.level", "custom.thing"} <= seen
+            )
+        )
 
         worker.stop()
         await runner
@@ -288,6 +299,10 @@ def test_invalid_messages_get_error_and_connection_survives(run):
             source="r1",
         )
         assert "Unbekannte Aufgabe" in (await recv())["payload"]["message"]
+
+        await send("event", {"name": "audio.level", "data": {"db": -30}}, source="r1")
+        error = (await recv())["payload"]["message"]
+        assert error.startswith("audio.level:") and "Unbekannte Felder" in error
 
         await send("heartbeat", {}, source="r1")
         assert (await recv())["type"] == "heartbeat_ack"

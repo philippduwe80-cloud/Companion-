@@ -5,13 +5,16 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "companion"
 version = "0.1.0"
-description = "Modularer, lokaler, proaktiver Assistent (Meilenstein M0: Kern und Gerätenetz)"
+description = "Modularer, lokaler, proaktiver Assistent (Kern, Gerätenetz, Sensorik ab M1)"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = []
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "ruff>=0.5"]
+# Sensormodule (D7): nur in Debian-proot bzw. auf dem Tower, nicht für den Kern.
+perception = ["mediapipe>=1.3", "numpy"]
+voice = ["faster-whisper>=1.2"]
 
 [project.scripts]
 companion = "companion.cli:main"

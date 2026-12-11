@@ -19,6 +19,31 @@ nötig.
 - Dauerbetrieb am Ladegerät: Akku auf Aufquellen prüfen; wenn möglich
   Ladebegrenzung (z. B. 80 %) nutzen.
 
+## Rollen in M1a (D8)
+
+| Knoten | Sensor | Verarbeitung |
+|---|---|---|
+| nord2-01 | Mikrofon über PulseAudio in Termux (`module-sles-source`) | Pegel, Sprachaktivität, Transkription (whisper.cpp in Termux oder faster-whisper in Debian-proot); Server; Dashboard (Debian-proot, D10) |
+| nord2-02 | Handykamera über App „IP Webcam“ (MJPEG, 640×480) | Personen-/Pose-Erkennung mit MediaPipe in Debian-proot |
+| drittes Nord2 | – | Reserve |
+
+Grenzen der Handys: kein Tiefensensor, keine Richtungserkennung beim
+Mikrofon (Android liefert nur Mono/Stereo), keine USB-Webcam ohne Root,
+Rechnen nur auf der CPU (GPU/KI-Einheit in proot nicht nutzbar). Dauerlast
+führt zu Drosselung; das misst M1.1.
+
+## Kandidaten für M1b (D9)
+
+| Gerät | Tiefe | Anschluss/Treiber | Hinweis |
+|---|---|---|---|
+| Orbbec Gemini 2 | Stereo, metrisch | USB 3, Orbbec SDK 2 / ROS-2-Wrapper | Zielhardware laut §4, ca. 445 € (Stand 12/2026) |
+| Kinect v1 (Xbox 360) | Structured Light, 640×480 | USB 2, `libfreenect` (Ubuntu-Paket) | vorhanden? braucht Netzteil-Adapter; 4 Mikrofone |
+| Kinect v2 (Xbox One) | Lichtlaufzeit, 512×424, 0,5–4,5 m | USB 3, `libfreenect2` (nicht mehr aktiv gepflegt) | vorhanden? braucht Netzteil-Adapter; 4 Mikrofone |
+| ReSpeaker Mic Array v2.0 | – | USB-Audio, 4 Mikrofone, Richtung | ca. 70 €, falls Kinect-Mikrofone nicht reichen |
+
+Alle laufen nur an einem Linux-Rechner (Tower, USB 3 vorhanden), nicht an
+Android ohne Root.
+
 ## Weitere verfügbare Geräte
 
 | Gerät | Anzahl | Hinweis |
