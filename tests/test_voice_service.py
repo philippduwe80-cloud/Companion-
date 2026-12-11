@@ -176,7 +176,7 @@ def test_voice_module_stops_on_request(run):
             bus,
             CONFIG,
             "n",
-            source_factory=lambda s: SyntheticAudioSource([(1.0, 30)]),
+            source_factory=lambda s: SyntheticAudioSource([(1.0, 30)], realtime=True),
             backend=FakeBackend(),
         )
         await module.start()
