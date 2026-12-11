@@ -503,6 +503,7 @@ def measure(
     last = started
     intervals: list[float] = []
     received = 0
+    first_chunk_s = None
     count = 0
     speech_s = 0.0
 
@@ -534,6 +535,8 @@ def measure(
             break
         if received:
             intervals.append((current - last) * 1000)
+        else:
+            first_chunk_s = current - started
         last = current
         received += len(chunk)
         rms, _ = levels(chunk)
@@ -562,6 +565,9 @@ def measure(
             round(audio_seconds / capture_elapsed, 3) if capture_elapsed else None
         ),
         "late_chunks": sum(1 for value in intervals if value > 2 * vad.chunk_ms),
+        # Wartezeit bis zum ersten Ton und längste Lücke (Hänger der Quelle).
+        "first_chunk_s": round(first_chunk_s, 2) if first_chunk_s else None,
+        "max_gap_ms": round(max(intervals), 1) if intervals else None,
         "noise_dbfs": round(vad.noise_dbfs, 1),
         "utterances": count,
         "speech_s": round(speech_s, 2),
