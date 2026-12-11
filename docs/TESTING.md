@@ -86,7 +86,7 @@ demselben Handy aus (D8). Gemessen wird die Auswertung (`detect_ms`, `fps`);
 
 1. **Termux (nord2-01):** `git pull`, dann `sh scripts/termux/setup-audio.sh`
    (PulseAudio mit Mikrofon) und `sh scripts/termux/build-whisper-cpp.sh`
-   (whisper.cpp + Modelle base/small, ca. 650 MB, Bauzeit einige Minuten).
+   (whisper.cpp + Modell small-q8_0, ca. 260 MB, Bauzeit einige Minuten).
 2. **Debian (nord2-01), einmalig:**
    `sh /data/data/com.termux/files/home/Companion/scripts/proot/setup-sensors.sh`
    (Pfad an den eigenen Checkout anpassen). Als Benutzer ohne sudo
@@ -123,9 +123,9 @@ Alle Ergebnisse landen im selben `runtime/bench/`:
 | # | Wo | Befehl (ohne Präfix) | Erwartung für „reicht“ |
 |---|---|---|---|
 | 1 | beide, Termux | `info` | Gerät, Temperaturen lesbar? |
-| 2 | nord2-01, Termux | `listen --duration 180 --protocol --reference docs/bench/referenztext-de.txt`: Referenztext in Sätzen vorlesen, kurze Pausen zwischen den Sätzen | `completeness` ≥ 0,98, `dropped` = 0, `rtf` p50 < 0,5, `latency_s` p50 < 3, `wer` |
-| 3 | nord2-01, Termux | wie 2 mit `--model ~/whisper.cpp/models/ggml-small.bin` | `dropped` = 0, `rtf` p50 < 1, `wer` deutlich unter base |
-| 4 | nord2-01, Termux | wie 2 (Modell aus 2/3), `--duration 600`, frei sprechen und Pausen | stabil, `pending_at_end` = 0 |
+| 2 | nord2-01, Termux | `listen --duration 180 --protocol --reference docs/bench/referenztext-de.txt` (Standard small-q8_0, D11): Referenztext in Sätzen vorlesen, kurze Pausen zwischen den Sätzen | `completeness` ≥ 0,98, `max_gap_ms` < 1000, `dropped` = 0, `rtf` p50 < 0,5, `latency_s` p50 < 3, `wer` |
+| 3 | nord2-01, Termux | optional: wie 2 mit `--model ~/whisper.cpp/models/ggml-base.bin` bzw. `ggml-small.bin` (vorher mit `build-whisper-cpp.sh base small` laden) | Vergleich |
+| 4 | nord2-01, Termux | wie 2, `--duration 600`, frei sprechen und Pausen | stabil, `pending_at_end` = 0 |
 | 5 | (entfällt, optional) | Datei-Vergleich: `mic … --save-wav runtime/bench/probe.wav`, dann `stt --backend whisper.cpp …` bzw. in Debian `stt --backend faster-whisper --model small …` | nur bei Bedarf |
 | 6 | nord2-02, Debian | `pose --duration 60` (synthetisch, keine Person, ohne Kamera) | Grundlast |
 | 7 | nord2-02, Debian | `pose --source http://127.0.0.1:8080/video --duration 120 --protocol --snapshot-every 50`, Person bewegt sich im Bild | `fps` ≥ 8, `person_ratio` hoch |

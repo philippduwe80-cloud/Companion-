@@ -20,6 +20,8 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
   whisper.cpp-Server (Modell bleibt geladen) mit Rechenzeit, RTF, Latenz,
   Rückstau und WER; `build-whisper-cpp.sh` baut zusätzlich `whisper-server`.
   Audio-Messungen 2–4 in TESTING.md nutzen jetzt diese Live-Kette.
+- D11: Spracherkennung mit whisper.cpp small-q8_0 als `whisper-server`;
+  Standardmodell von `bench listen` und `build-whisper-cpp.sh`.
 - `bench listen` schneller: Encoder-Kontext passend zur Äußerungslänge
   (`audio_ctx`), Rückstau wird zusammengefasst, Geräuschtexte unterdrückt
   (`-sns`); Vergleichsschalter `--full-ctx`, `--no-coalesce`.

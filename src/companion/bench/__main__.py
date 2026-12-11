@@ -72,7 +72,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     listen.add_argument(
         "--model",
-        default=str(Path.home() / "whisper.cpp/models/ggml-base.bin"),
+        default=str(Path.home() / "whisper.cpp/models/ggml-small-q8_0.bin"),
         help="ggml-Datei bzw. Modellname (faster-whisper)",
     )
     listen.add_argument(

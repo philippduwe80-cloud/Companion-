@@ -2,6 +2,22 @@
 
 Format: Datum – Entscheidung – Begründung – Folgen. Neue Einträge oben.
 
+## 2026-12-11 – D11: Spracherkennung whisper.cpp small-q8_0 als lokaler Dienst
+Transkription (Deutsch) mit whisper.cpp, Modell `ggml-small-q8_0.bin`
+(int8-quantisiert), als `whisper-server` auf 127.0.0.1 mit 4 Threads; der
+Encoder-Kontext wird je Äußerung an die Länge angepasst (`audio_ctx`).
+*Begründung:* Live-Messung M1.1 auf dem Nord2 (`bench listen`, 4 Threads):
+small-q8_0 RTF ≈ 0,2, Latenz 0,5–1,9 s, Referenzsätze praktisch fehlerfrei
+(WER 0,11 inkl. Zählen am Anfang); small (f16) gleich gut, aber RTF 0,73 und
+5–12 s Latenz; base schnell, aber viele Fehler („Bergbank“, „Lübeln“). Ohne
+angepassten `audio_ctx` kostet jede Äußerung ca. 3 s fest (30-s-Fenster).
+whisper.cpp läuft nativ in Termux, braucht kein Debian-proot.
+*Folgen:* `bench listen` und `build-whisper-cpp.sh` nutzen small-q8_0 als
+Standard. faster-whisper bleibt als Vergleich (Tower). Silero VAD statt des
+Energie-VAD offen (M1.2). Tonquelle IP Webcam (Kombi-Test nord2-02) hatte bis
+5 s Anlauf und einmal 10 s Hänger; Ziel bleibt das eigene Mikrofon (D8).
+*Entschieden von:* Ronny (2026-12-11).
+
 ## 2026-12-08 – D10: Dashboard mit FastAPI, in Debian-proot
 Das M1-Dashboard wird gleich mit FastAPI gebaut (CLAUDE.md §6), nicht
 übergangsweise mit der Standardbibliothek.

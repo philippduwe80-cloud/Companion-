@@ -1,17 +1,17 @@
 #!/data/data/com.termux/files/usr/bin/sh
 # whisper.cpp nativ in Termux bauen und Modelle laden (M1.1-Messung).
 # Verwendung:  sh scripts/termux/build-whisper-cpp.sh [Modelle …]
-#              Standard-Modelle: base small (mehrsprachig, für Deutsch)
+#              Standard-Modell: small-q8_0 (D11; zum Vergleich z. B. base small)
 #
 # Was das Skript ändert (nur im Termux-Benutzerbereich, kein Root):
 #   1. installiert git, cmake, clang, make über pkg
 #   2. klont whisper.cpp nach $WHISPER_DIR (Standard ~/whisper.cpp)
 #   3. baut whisper-cli und whisper-server (Release) und lädt die ggml-Modelle
-#      (base ca. 150 MB, small ca. 470 MB) nach $WHISPER_DIR/models
+#      (small-q8_0 ca. 260 MB) nach $WHISPER_DIR/models
 set -eu
 WHISPER_DIR="${WHISPER_DIR:-$HOME/whisper.cpp}"
 WHISPER_REF="${WHISPER_REF:-master}"
-MODELS="${*:-base small}"
+MODELS="${*:-small-q8_0}"
 
 pkg install -y git cmake clang make
 
