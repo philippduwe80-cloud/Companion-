@@ -19,9 +19,20 @@ else
     pulseaudio --start --exit-idle-time=-1
 fi
 
-# Quelle nur laden, wenn sie fehlt (sonst doppelt).
-if ! pactl list short sources | grep -q sles; then
+# Mikrofonquelle nur laden, wenn sie fehlt (sonst doppelt). Nicht nach
+# "sles" suchen: das trifft auch den Lautsprecher-Monitor (module-sles-sink).
+if ! pactl list short sources | grep -q module-sles-source; then
     pactl load-module module-sles-source >/dev/null
+fi
+
+# Mikrofon als Standardquelle, sonst nimmt parec ggf. den stillen Monitor.
+MIC=$(pactl list short sources | awk '/module-sles-source/ {print $2; exit}')
+if [ -n "$MIC" ]; then
+    pactl set-default-source "$MIC"
+    echo "Standardquelle: $MIC"
+else
+    echo "Mikrofonquelle fehlt: module-sles-source ließ sich nicht laden." >&2
+    exit 1
 fi
 
 echo "Quellen:"
