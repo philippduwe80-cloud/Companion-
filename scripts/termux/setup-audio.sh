@@ -25,6 +25,12 @@ if ! pactl list short sources | grep -q module-sles-source; then
     pactl load-module module-sles-source >/dev/null
 fi
 
+# Kein Ruhezustand: Nach dem Aufwachen liefert die Android-Quelle teils nur
+# Stille (beobachtet auf dem Nord2, 2026-12-11).
+if pactl list short modules | grep -q module-suspend-on-idle; then
+    pactl unload-module module-suspend-on-idle
+fi
+
 # Mikrofon als Standardquelle, sonst nimmt parec ggf. den stillen Monitor.
 MIC=$(pactl list short sources | awk '/module-sles-source/ {print $2; exit}')
 if [ -n "$MIC" ]; then
