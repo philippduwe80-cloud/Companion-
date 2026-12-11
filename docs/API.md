@@ -149,8 +149,17 @@ Exit-Codes: 0 ok, 1 Laufzeitfehler bzw. fehlende Ordner bei `status`,
 Messungen (M1.1, docs/TESTING.md):
 
 ```
-python -m companion.bench [--out runtime/bench] {info,thermal,mic,stt,pose} …
+python -m companion.bench [--out runtime/bench] {info,thermal,mic,stt,listen,pose} …
 ```
+
+`listen` ist die Live-Kette Mikrofon (parec) → Energie-VAD → Transkription
+in einem Arbeits-Thread. Standard-Backend `whisper-server` (whisper.cpp)
+läuft als lokaler Dienst auf 127.0.0.1 (Port 8178) und behält das Modell
+geladen; Äußerungen gehen als WAV im Speicher per HTTP dorthin, ohne Datei.
+Die Backends `whisper.cpp` (whisper-cli) und `faster-whisper` nutzen je
+Äußerung eine temporäre Datei, die sofort gelöscht wird. Jedes Transkript
+wird gegen `speech.transcript` geprüft (`schema_errors`). Texte stehen nur
+mit `--protocol` im Ergebnis und in `listen-<zeit>/protocol.jsonl`.
 
 ## 5. Geplant
 

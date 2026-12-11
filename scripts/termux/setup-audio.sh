@@ -28,3 +28,4 @@ echo "Quellen:"
 pactl list short sources
 echo
 echo "Test:  PYTHONPATH=src python -m companion.bench mic --duration 30"
+echo "Live:  PYTHONPATH=src python -m companion.bench listen --duration 180 --protocol"

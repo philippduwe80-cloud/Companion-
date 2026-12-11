@@ -61,6 +61,45 @@ def build_parser() -> argparse.ArgumentParser:
     stt.add_argument("--repeats", type=int, default=3)
     stt.add_argument("--reference", help="Textdatei mit dem gesprochenen Text")
 
+    listen = sub.add_parser(
+        "listen", help="Live: Mikrofon → Sprachabschnitte → Transkription"
+    )
+    listen.add_argument("--duration", type=float, default=300.0)
+    listen.add_argument(
+        "--backend",
+        choices=["whisper-server", "whisper.cpp", "faster-whisper"],
+        default="whisper-server",
+    )
+    listen.add_argument(
+        "--model",
+        default=str(Path.home() / "whisper.cpp/models/ggml-base.bin"),
+        help="ggml-Datei bzw. Modellname (faster-whisper)",
+    )
+    listen.add_argument(
+        "--whisper-server",
+        default=str(Path.home() / "whisper.cpp/build/bin/whisper-server"),
+    )
+    listen.add_argument(
+        "--whisper-cli", default=str(Path.home() / "whisper.cpp/build/bin/whisper-cli")
+    )
+    listen.add_argument("--port", type=int, default=8178)
+    listen.add_argument("--compute-type", default="int8")
+    listen.add_argument("--threads", type=int, default=0, help="0 = min(4, CPUs)")
+    listen.add_argument("--language", default="de")
+    listen.add_argument("--chunk-ms", type=int, default=50)
+    listen.add_argument(
+        "--margin-db", type=float, default=12.0, help="VAD: dB über Grundrauschen"
+    )
+    listen.add_argument("--command", help="eigene Quelle statt parec (s16le mono)")
+    listen.add_argument(
+        "--reference", help="vorgelesener Text → Wortfehlerrate über alle Äußerungen"
+    )
+    listen.add_argument(
+        "--protocol",
+        action="store_true",
+        help="erkannte Texte in <out>/listen-<zeit>/protocol.jsonl (nur Test!)",
+    )
+
     pose = sub.add_parser("pose", help="Pose-Erkennung messen (MediaPipe)")
     pose.add_argument("--source", default="synthetic")
     pose.add_argument(
@@ -107,6 +146,10 @@ def run_benchmark(args) -> dict:
         from . import mic
 
         return mic.run(args)
+    if args.benchmark == "listen":
+        from . import listen
+
+        return listen.run(args)
     if args.benchmark == "stt":
         from . import stt
 
@@ -132,7 +175,11 @@ def main(argv: list[str] | None = None) -> int:
         return 130
 
     path = common.write_result(Path(args.out), args.benchmark, result)
-    summary = {k: v for k, v in result.items() if k not in ("temperatures", "text")}
+    summary = {
+        k: v
+        for k, v in result.items()
+        if k not in ("temperatures", "text", "transcripts")
+    }
     print(json.dumps(summary, indent=2, ensure_ascii=False))
     print(f"Ergebnis: {path}")
     return 0

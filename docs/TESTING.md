@@ -123,16 +123,27 @@ Alle Ergebnisse landen im selben `runtime/bench/`:
 | # | Wo | Befehl (ohne Präfix) | Erwartung für „reicht“ |
 |---|---|---|---|
 | 1 | beide, Termux | `info` | Gerät, Temperaturen lesbar? |
-| 2 | nord2-01, Termux | `mic --duration 60` (still), dann sprechen | `completeness` ≥ 0,98, `late_chunks` ≈ 0, Pegel beim Sprechen > −40 dBFS |
-| 3 | nord2-01, Termux | `stt --backend whisper.cpp --whisper-cli ~/whisper.cpp/build/bin/whisper-cli --model ~/whisper.cpp/models/ggml-base.bin --audio runtime/bench/probe.wav --reference docs/bench/referenztext-de.txt` | `rtf_p50` < 0,5 |
-| 4 | nord2-01, Termux | wie 3 mit `ggml-small.bin` | `rtf_p50` < 1, `wer` deutlich unter base |
-| 5 | nord2-01, Debian | `stt --backend faster-whisper --model small --audio runtime/bench/probe.wav --reference docs/bench/referenztext-de.txt` | Vergleich mit 4 |
+| 2 | nord2-01, Termux | `listen --duration 180 --protocol --reference docs/bench/referenztext-de.txt`: Referenztext in Sätzen vorlesen, kurze Pausen zwischen den Sätzen | `completeness` ≥ 0,98, `dropped` = 0, `rtf` p50 < 0,5, `latency_s` p50 < 3, `wer` |
+| 3 | nord2-01, Termux | wie 2 mit `--model ~/whisper.cpp/models/ggml-small.bin` | `dropped` = 0, `rtf` p50 < 1, `wer` deutlich unter base |
+| 4 | nord2-01, Termux | wie 2 (Modell aus 2/3), `--duration 600`, frei sprechen und Pausen | stabil, `pending_at_end` = 0 |
+| 5 | (entfällt, optional) | Datei-Vergleich: `mic … --save-wav runtime/bench/probe.wav`, dann `stt --backend whisper.cpp …` bzw. in Debian `stt --backend faster-whisper --model small …` | nur bei Bedarf |
 | 6 | nord2-02, Debian | `pose --duration 60` (synthetisch, keine Person, ohne Kamera) | Grundlast |
 | 7 | nord2-02, Debian | `pose --source http://127.0.0.1:8080/video --duration 120 --protocol --snapshot-every 50`, Person bewegt sich im Bild | `fps` ≥ 8, `person_ratio` hoch |
 | 8 | nord2-02, Debian | wie 7 mit `--model runtime/models/pose_landmarker_full.task` | Vergleich lite/full |
 | 9 | nord2-02, Debian | wie 7 mit `--duration 1800` | `fps` nach 30 min nicht unter 70 % des Anfangs, Temperatur |
 
 Hinweise:
+
+- `listen` (Messungen 2–4) ist die Live-Kette wie im späteren Sprachmodul:
+  Mikrofon → Sprachabschnitte (Energie-VAD) → `whisper-server`, das das
+  Modell einmal lädt. Nach dem Laden erscheint „Sprich jetzt“, danach jede
+  erkannte Äußerung mit Rechenzeit, RTF, Latenz und Text in der Konsole.
+  Nur bei Bedarf: `whisper-server` fehlt → `build-whisper-cpp.sh` erneut
+  ausführen (baut ihn jetzt mit). Werden Pausen nicht erkannt (eine einzige
+  lange Äußerung) oder leise Sätze verschluckt: `--margin-db` anpassen
+  (Standard 12; kleiner = empfindlicher). `noise_dbfs` im Ergebnis zeigt das
+  gemessene Grundrauschen. Rohaudio wird nicht gespeichert; Texte nur mit
+  `--protocol` (nach der Auswertung löschen).
 
 - `--protocol` schreibt eine Zeile je Bild nach
   `runtime/bench/pose-<zeit>/protocol.jsonl` (Zeit, Erkennungsdauer, Anzahl
