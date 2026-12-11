@@ -178,6 +178,28 @@ with open_frame_source("http://127.0.0.1:8080/video", width=640) as source:
 `frame.rgb` ist ein RGB-Array H×W×3 (uint8). Die Auswahl der Quelle per
 Konfiguration folgt mit den Diensten (M1.3/M1.4).
 
+## 3b. Audio-Dienst (M1.3)
+
+`VoiceModule` (`companion.voice.service`) läuft als Modul im Server-Knoten,
+wenn `[voice] enabled = true` (Konfiguration siehe `config/nord2-01.toml`).
+Er veröffentlicht auf dem Event-Bus (Quelle `<knoten>/microphone`):
+
+| Ereignis | Wann | Inhalt |
+|---|---|---|
+| `sensor.state` | Start und Ende der Aufnahme | `sensor_type=microphone`, `recording` |
+| `audio.level` | alle `level_interval` s | mittlerer RMS- und Spitzenpegel (dBFS) |
+| `audio.vad` | Beginn/Ende einer Äußerung | `active`, beim Ende `duration_s` |
+| `speech.transcript` | nach der Transkription | `text`, `model`, `processing_s`, Beginn/Ende |
+| `voice.recovered` | Quelle verstummt (nur Nullen) und neu geladen | `silent_s`, `count` (Betriebsmeldung, kein Sensorschema) |
+
+Ablauf: Aufnahme-Thread (Quelle → Pegel → Energie-VAD) und
+Transkriptions-Thread (whisper-server, Rückstau gebündelt, `audio_ctx` je
+Länge). Geräuschtexte („*Klingeln*“) werden verworfen. Rohaudio wird nach
+der Transkription verworfen, nie gespeichert. Endet die Quelle oder stürzt
+whisper-server ab, beendet sich das Modul mit Fehler und der Core startet es
+mit Backoff neu. Der Observer protokolliert `audio.level` nur auf DEBUG;
+Transkripte stehen im Log (INFO).
+
 ## 4. Kommandozeile
 
 ```

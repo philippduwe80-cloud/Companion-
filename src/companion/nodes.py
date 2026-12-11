@@ -6,7 +6,9 @@ import asyncio
 import contextlib
 import json
 import logging
+import os
 import signal
+from dataclasses import replace
 
 from companion.config import CompanionConfig
 from companion.core.registry import WorkerRegistry
@@ -48,6 +50,8 @@ class ServerNode:
         # Observer zuerst registrieren, damit er keine Ereignisse verpasst.
         self.core.register(ObserverModule(self.core.bus, level=logging.INFO))
         self.core.register(HeartbeatModule(self.core.bus))
+        if config.voice.enabled:
+            self.core.register(build_voice_module(config, self.core.bus))
 
     def stop(self) -> None:
         self.core.stop_event.set()
@@ -103,6 +107,20 @@ class ServerNode:
                 return
             else:
                 print("Unbekannter Befehl.")
+
+
+def build_voice_module(config: CompanionConfig, bus):
+    """Audio-Dienst (M1.3) mit aufgelösten Pfaden (``~`` und relativ)."""
+    from companion.voice.service import VoiceModule
+
+    voice = config.voice
+    voice = replace(
+        voice,
+        whisper_server=str(config.resolve(os.path.expanduser(voice.whisper_server))),
+        model=str(config.resolve(os.path.expanduser(voice.model))),
+    )
+    log.info("Audio-Dienst aktiv: Quelle %s, Modell %s", voice.source, voice.model)
+    return VoiceModule(bus, voice, config.node.id)
 
 
 async def run_server(config: CompanionConfig, console: bool = False) -> None:

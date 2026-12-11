@@ -18,59 +18,41 @@ Nur Standardbibliothek; läuft direkt in Termux.
 
 from __future__ import annotations
 
-import io
 import json
 import logging
-import math
 import os
 import queue
-import re
-import socket
-import subprocess
 import tempfile
 import threading
 import time
-import urllib.error
-import urllib.request
-import uuid
-import wave
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Protocol
 
 from companion.core.sensor_schema import SchemaError
+from companion.voice.levels import SAMPLE_WIDTH, levels
 from companion.voice.schema import Transcript
 from companion.voice.sources import AudioSource, SourceError, open_audio_source
+from companion.voice.vad import EnergyVad
+from companion.voice.whisper import (  # noqa: F401 - auch für Tests/Aufrufer
+    CTX_MARGIN,
+    CTX_MAX,
+    CTX_MIN,
+    GAP_S,
+    WhisperServerBackend,
+    audio_ctx_for,
+    is_non_speech,
+    multipart,
+    wav_bytes,
+)
 
 from .common import ThermalLog, stats_dict
-from .mic import SAMPLE_WIDTH, levels
 from .stt import FasterWhisperBackend, WhisperCppBackend, word_error_rate
 
 log = logging.getLogger(__name__)
 
 RATE = 16000
-GAP_S = 0.3  # Stille zwischen zusammengefassten Äußerungen
-# Whisper-Encoder: 1500 Positionen = 30 s, also 50 je Sekunde.
-CTX_PER_S = 50
-CTX_MARGIN = 128
-CTX_MIN = 256
-CTX_MAX = 1500
-# Geräuschbeschreibungen statt Sprache, z. B. "*Klingeln*", "[Musik]", "(Lachen)".
-_NON_SPEECH = re.compile(r"^(\s*([*\[(♪].*?[*\])♪]|[.…,!?♪-]+)\s*)*$")
-
-
-def audio_ctx_for(seconds: float) -> int:
-    """Encoder-Kontext passend zur Länge statt immer 30 s (spart Rechenzeit)."""
-    needed = math.ceil(seconds * CTX_PER_S) + CTX_MARGIN
-    return max(CTX_MIN, min(CTX_MAX, needed))
-
-
-def is_non_speech(text: str) -> bool:
-    """Leer oder nur Geräuschbeschreibungen/Satzzeichen."""
-    return bool(_NON_SPEECH.match(text))
-
-
 # --- Sprachabschnitte (VAD) -------------------------------------------------
 
 
@@ -92,97 +74,6 @@ class Utterance:
         return len(self.pcm) / SAMPLE_WIDTH / RATE
 
 
-@dataclass
-class EnergyVad:
-    """Einfacher Energie-VAD mit gleitendem Grundrauschen.
-
-    Sprache, wenn der RMS-Pegel ``margin_db`` über dem Grundrauschen und über
-    ``min_speech_dbfs`` liegt. Beginn nach ``start_ms`` Sprache, Ende nach
-    ``hangover_ms`` Stille; ``preroll_ms`` vor dem Beginn wird mitgenommen.
-    Platzhalter bis zur Modellwahl (Silero VAD braucht onnxruntime, D7).
-    """
-
-    chunk_ms: int = 50
-    margin_db: float = 12.0
-    min_speech_dbfs: float = -50.0
-    start_ms: int = 150
-    hangover_ms: int = 700
-    preroll_ms: int = 300
-    min_utterance_ms: int = 400
-    max_utterance_s: float = 20.0
-    noise_dbfs: float = -60.0
-    _buffer: list[bytes] = field(default_factory=list)
-    _preroll: list[bytes] = field(default_factory=list)
-    _speech_run: int = 0
-    _silence_run: int = 0
-    _active: bool = False
-    _start_s: float = 0.0
-    _peak: float = -120.0
-
-    def threshold(self) -> float:
-        return max(self.noise_dbfs + self.margin_db, self.min_speech_dbfs)
-
-    def feed(self, chunk: bytes, rms: float, t_s: float):
-        """Verarbeitet einen Block; gibt eine fertige Äußerung zurück oder None.
-
-        ``t_s`` ist das Ende des Blocks relativ zum Messbeginn (Audiozeit).
-        Rückgabe: ``(pcm, start_s, end_s, peak_rms)`` oder ``None``.
-        """
-        speech = rms >= self.threshold()
-        if not self._active:
-            if not speech:
-                # Grundrauschen nur in Pausen nachführen (langsam).
-                self.noise_dbfs += 0.05 * (rms - self.noise_dbfs)
-            self._preroll.append(chunk)
-            keep = max(1, self.preroll_ms // self.chunk_ms) + self._speech_run + 1
-            del self._preroll[:-keep]
-            self._speech_run = self._speech_run + 1 if speech else 0
-            if self._speech_run * self.chunk_ms >= self.start_ms:
-                self._active = True
-                self._buffer = list(self._preroll)
-                self._preroll = []
-                self._start_s = t_s - len(self._buffer) * self.chunk_ms / 1000
-                self._silence_run = 0
-                self._peak = rms
-            return None
-
-        self._buffer.append(chunk)
-        self._peak = max(self._peak, rms)
-        self._silence_run = 0 if speech else self._silence_run + 1
-        length_s = len(self._buffer) * self.chunk_ms / 1000
-        if (
-            self._silence_run * self.chunk_ms >= self.hangover_ms
-            or length_s >= self.max_utterance_s
-        ):
-            return self._finish(t_s)
-        return None
-
-    def flush(self, t_s: float):
-        """Am Ende der Messung eine laufende Äußerung abschließen."""
-        return self._finish(t_s) if self._active else None
-
-    def _finish(self, t_s: float):
-        pcm = b"".join(self._buffer)
-        start_s, peak = self._start_s, self._peak
-        self._active = False
-        self._buffer = []
-        self._speech_run = 0
-        self._silence_run = 0
-        if len(pcm) / SAMPLE_WIDTH / RATE * 1000 < self.min_utterance_ms:
-            return None
-        return pcm, start_s, t_s, peak
-
-
-def wav_bytes(pcm: bytes, rate: int = RATE) -> bytes:
-    buffer = io.BytesIO()
-    with wave.open(buffer, "wb") as wav:
-        wav.setnchannels(1)
-        wav.setsampwidth(SAMPLE_WIDTH)
-        wav.setframerate(rate)
-        wav.writeframes(pcm)
-    return buffer.getvalue()
-
-
 # --- Transkription ----------------------------------------------------------
 
 
@@ -194,119 +85,6 @@ class LiveBackend(Protocol):
     def transcribe_pcm(self, pcm: bytes, language: str) -> str: ...
 
     def close(self) -> None: ...
-
-
-class WhisperServerBackend:
-    """whisper.cpp als lokaler HTTP-Dienst (Modell bleibt geladen)."""
-
-    def __init__(
-        self,
-        binary: str,
-        model: str,
-        threads: int,
-        language: str,
-        port: int = 8178,
-        start_timeout: float = 120.0,
-        auto_ctx: bool = True,
-        suppress_non_speech: bool = True,
-    ):
-        self.binary = binary
-        self.model = model
-        self.threads = threads
-        self.language = language
-        self.port = port
-        self.start_timeout = start_timeout
-        self.auto_ctx = auto_ctx
-        self.suppress_non_speech = suppress_non_speech
-        self.name = f"whisper-server/{Path(model).name}"
-        self.url = f"http://127.0.0.1:{port}/inference"
-        self.process: subprocess.Popen | None = None
-        self._log = None
-
-    def command(self) -> list[str]:
-        extra = ["-sns"] if self.suppress_non_speech else []
-        return [
-            self.binary,
-            "-m",
-            self.model,
-            "-l",
-            self.language,
-            "-t",
-            str(self.threads),
-            "-nt",
-            "--host",
-            "127.0.0.1",
-            "--port",
-            str(self.port),
-            *extra,
-        ]
-
-    def load(self) -> None:
-        if not Path(self.model).is_file():
-            raise RuntimeError(f"Modelldatei fehlt: {self.model}")
-        if _port_open(self.port):
-            raise RuntimeError(
-                f"Port {self.port} ist schon belegt (läuft noch ein whisper-server?)."
-            )
-        self._log = tempfile.TemporaryFile()
-        try:
-            self.process = subprocess.Popen(
-                self.command(), stdout=self._log, stderr=subprocess.STDOUT
-            )
-        except OSError as error:
-            raise RuntimeError(
-                f"whisper-server nicht startbar ({error}). Bauen mit "
-                "sh scripts/termux/build-whisper-cpp.sh"
-            ) from error
-        deadline = time.monotonic() + self.start_timeout
-        while time.monotonic() < deadline:
-            if self.process.poll() is not None:
-                raise RuntimeError(f"whisper-server beendet: {self._tail()}")
-            if _port_open(self.port):
-                return
-            time.sleep(0.2)
-        raise RuntimeError(f"whisper-server nicht bereit nach {self.start_timeout} s")
-
-    def transcribe_pcm(self, pcm: bytes, language: str) -> str:
-        fields = {"temperature": "0.0", "response_format": "json"}
-        if self.auto_ctx:
-            seconds = len(pcm) / SAMPLE_WIDTH / RATE
-            fields["audio_ctx"] = str(audio_ctx_for(seconds))
-        body, content_type = multipart(
-            fields,
-            ("file", "utterance.wav", wav_bytes(pcm)),
-        )
-        request = urllib.request.Request(
-            self.url, data=body, headers={"Content-Type": content_type}
-        )
-        try:
-            with urllib.request.urlopen(request, timeout=300) as response:
-                answer = json.loads(response.read().decode("utf-8"))
-        except (urllib.error.URLError, OSError, json.JSONDecodeError) as error:
-            raise RuntimeError(
-                f"whisper-server-Anfrage fehlgeschlagen: {error}"
-            ) from error
-        if "error" in answer:
-            raise RuntimeError(f"whisper-server: {answer['error']}")
-        return " ".join(str(answer.get("text", "")).split())
-
-    def _tail(self) -> str:
-        if self._log is None:
-            return ""
-        self._log.seek(0)
-        return self._log.read().decode(errors="replace")[-500:]
-
-    def close(self) -> None:
-        if self.process is not None and self.process.poll() is None:
-            self.process.terminate()
-            try:
-                self.process.wait(timeout=10)
-            except subprocess.TimeoutExpired:
-                self.process.kill()
-                self.process.wait()
-        if self._log is not None:
-            self._log.close()
-            self._log = None
 
 
 class FileBackend:
@@ -334,31 +112,6 @@ class FileBackend:
 
     def close(self) -> None:
         pass
-
-
-def multipart(fields: dict[str, str], file: tuple[str, str, bytes]):
-    boundary = uuid.uuid4().hex
-    parts = []
-    for key, value in fields.items():
-        parts.append(
-            f'--{boundary}\r\nContent-Disposition: form-data; name="{key}"\r\n\r\n'
-            f"{value}\r\n".encode()
-        )
-    name, filename, data = file
-    parts.append(
-        f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"; '
-        f'filename="{filename}"\r\nContent-Type: audio/wav\r\n\r\n'.encode()
-        + data
-        + b"\r\n"
-    )
-    parts.append(f"--{boundary}--\r\n".encode())
-    return b"".join(parts), f"multipart/form-data; boundary={boundary}"
-
-
-def _port_open(port: int) -> bool:
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
-        probe.settimeout(0.2)
-        return probe.connect_ex(("127.0.0.1", port)) == 0
 
 
 # --- Messung ----------------------------------------------------------------

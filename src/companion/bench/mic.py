@@ -8,24 +8,19 @@ Nur Standardbibliothek; läuft direkt in Termux.
 from __future__ import annotations
 
 import logging
-import math
 import shlex
 import subprocess
-import sys
 import threading
 import time
 import wave
-from array import array
 from pathlib import Path
 from typing import Any, BinaryIO
+
+from companion.voice.levels import MIN_DBFS, SAMPLE_WIDTH, levels  # noqa: F401
 
 from .common import ThermalLog, stats_dict
 
 log = logging.getLogger(__name__)
-
-SAMPLE_WIDTH = 2  # s16le
-MIN_DBFS = -120.0
-FULL_SCALE = 32768.0
 
 
 def default_command(rate: int) -> list[str]:
@@ -36,25 +31,6 @@ def default_command(rate: int) -> list[str]:
         "--channels=1",
         "--latency-msec=20",
     ]
-
-
-def to_dbfs(value: float) -> float:
-    if value <= 0:
-        return MIN_DBFS
-    return max(MIN_DBFS, 20 * math.log10(value / FULL_SCALE))
-
-
-def levels(chunk: bytes) -> tuple[float, float]:
-    """RMS und Spitze eines s16le-Blocks in dBFS."""
-    samples = array("h")
-    samples.frombytes(chunk[: len(chunk) - len(chunk) % SAMPLE_WIDTH])
-    if sys.byteorder == "big":
-        samples.byteswap()
-    if not samples:
-        return MIN_DBFS, MIN_DBFS
-    rms = math.sqrt(sum(s * s for s in samples) / len(samples))
-    peak = max(abs(s) for s in samples)
-    return to_dbfs(rms), to_dbfs(peak)
 
 
 def measure_stream(

@@ -38,6 +38,9 @@ log = logging.getLogger(__name__)
 
 SAMPLE_WIDTH = 2  # s16le
 DEFAULT_RATE = 16000
+# Leises Rauschen statt exakter Nullen (≈ −64 dBFS), wie ein echter Raum;
+# exakte Nullen gelten als verstummtes Mikrofon.
+ROOM_NOISE = 20
 
 
 class SourceError(RuntimeError):
@@ -209,6 +212,35 @@ class ParecSource(CommandAudioSource):
                 f"{error}. Unter Termux: sh scripts/termux/setup-audio.sh"
             ) from error
 
+    def recover(self, run=subprocess.run) -> None:
+        """Mikrofonquelle in PulseAudio neu laden und neu öffnen.
+
+        Android schaltet die Aufnahme nach einem App-Wechsel stumm (nur
+        Nullen); Neuladen von ``module-sles-source`` behebt das (M1.1).
+        """
+        self.close()
+        modules = _pactl(run, "list", "short", "modules")
+        if "module-sles-source" in modules:
+            _pactl(run, "unload-module", "module-sles-source")
+        _pactl(run, "load-module", "module-sles-source")
+        for line in _pactl(run, "list", "short", "sources").splitlines():
+            parts = line.split()
+            if len(parts) > 2 and parts[2].startswith("module-sles-source"):
+                _pactl(run, "set-default-source", parts[1])
+                break
+        self.open()
+
+
+def _pactl(run, *arguments: str) -> str:
+    try:
+        result = run(["pactl", *arguments], capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.SubprocessError) as error:
+        log.warning("pactl %s fehlgeschlagen: %s", " ".join(arguments), error)
+        return ""
+    if result.returncode != 0:
+        log.warning("pactl %s: %s", " ".join(arguments), result.stderr.strip())
+    return result.stdout or ""
+
 
 class WavFileSource(AudioSource):
     """WAV-Datei (16-bit mono). ``realtime`` liest im Takt der Aufnahme."""
@@ -289,9 +321,13 @@ class SyntheticAudioSource(AudioSource):
         frequency: float = 220.0,
         rate: int = DEFAULT_RATE,
         name: str = "synthetic",
+        realtime: bool = False,
+        sleep: Callable[[float], None] = time.sleep,
         **kwargs,
     ):
         super().__init__(rate, **kwargs)
+        self.realtime = realtime
+        self._sleep = sleep
         self.pattern = pattern or [(1.0, 0)]
         self.duration_s = duration_s
         self.frequency = frequency
@@ -324,6 +360,8 @@ class SyntheticAudioSource(AudioSource):
             )
             samples.append(int(value))
         self._sample += count
+        if self.realtime:
+            self._sleep(count / self.rate)
         return struct.pack(f"<{count}h", *samples)
 
 
@@ -337,10 +375,14 @@ def open_audio_source(spec: str, rate: int = DEFAULT_RATE) -> AudioSource:
     if kind == "wav":
         return WavFileSource(argument, realtime=True)
     if kind == "silence":
-        return SyntheticAudioSource([(1.0, 0)], rate=rate, name="silence")
+        return SyntheticAudioSource(
+            [(1.0, ROOM_NOISE)], rate=rate, name="silence", realtime=True
+        )
     if kind == "tone":
-        # 1 s Stille, 1,5 s Ton – grob wie gesprochene Sätze mit Pausen.
-        return SyntheticAudioSource([(1.0, 0), (1.5, 8000)], rate=rate, name="tone")
+        # 1 s Ruhe, 1,5 s Ton – grob wie gesprochene Sätze mit Pausen.
+        return SyntheticAudioSource(
+            [(1.0, ROOM_NOISE), (1.5, 8000)], rate=rate, name="tone", realtime=True
+        )
     raise SourceError(
         f"Unbekannte Audioquelle {spec!r} "
         "(parec, parec:<gerät>, command:<befehl>, wav:<pfad>, silence, tone)"

@@ -5,6 +5,9 @@ import logging
 
 from companion.core.module import CompanionModule
 
+# Häufige Sensordaten nur auf DEBUG, sonst läuft das Log voll.
+QUIET_EVENTS = frozenset({"audio.level", "vision.person", "vision.pose"})
+
 
 class ObserverModule(CompanionModule):
     def __init__(self, bus, level: int = logging.DEBUG):
@@ -23,7 +26,7 @@ class ObserverModule(CompanionModule):
 
             self.seen += 1
             self.log.log(
-                self.level,
+                logging.DEBUG if event.name in QUIET_EVENTS else self.level,
                 "%s -> %s: %s",
                 event.source,
                 event.name,
