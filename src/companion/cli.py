@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import errno
 import logging
 import platform
 import sys
@@ -96,6 +97,16 @@ def main(argv: list[str] | None = None) -> int:
             asyncio.run(run_worker(config))
     except KeyboardInterrupt:
         pass
+    except OSError as error:
+        if error.errno != errno.EADDRINUSE:
+            log.exception("Unerwarteter Fehler, Prozess endet.")
+            return 1
+        log.error(
+            "Port %s ist schon belegt: läuft bereits ein Server (z. B. über "
+            "Termux:Boot)? Erst anhalten: sh scripts/stop.sh",
+            config.server.port,
+        )
+        return 1
     except Exception:
         log.exception("Unerwarteter Fehler, Prozess endet.")
         return 1

@@ -92,12 +92,36 @@ class VoiceConfig:
 
 
 @dataclass(frozen=True)
+class VisionConfig:
+    """Bild-Dienst (M1.4): Kamera → Pose, als Teilprozess des Workers."""
+
+    enabled: bool = False
+    # Vorsatz für den Start in Debian-proot (leer = direkt im selben System).
+    launcher: str = "proot-distro login debian --"
+    # Python mit MediaPipe, aus Sicht des Launchers (~ = Home in Debian).
+    python: str = "~/.venvs/companion/bin/python"
+    # Bildquelle, siehe companion.perception.sources (IP Webcam lokal, D7).
+    source: str = "http://127.0.0.1:8080/video"
+    model: str = "runtime/models/pose_landmarker_lite.task"
+    width: int = 640
+    num_poses: int = 1
+    # Höchstens n vision.pose je Sekunde an den Server; 0 = jedes Bild.
+    max_pose_rate: float = 0.0
+    # vision.person spätestens alle n Sekunden (Lebenszeichen).
+    presence_interval: float = 5.0
+    # Neustart nach Prozessende mit wachsender Wartezeit.
+    restart_min_delay: float = 2.0
+    restart_max_delay: float = 60.0
+
+
+@dataclass(frozen=True)
 class CompanionConfig:
     node: NodeConfig = field(default_factory=NodeConfig)
     server: ServerConfig = field(default_factory=ServerConfig)
     worker: WorkerConfig = field(default_factory=WorkerConfig)
     logging: LoggingConfig = field(default_factory=LoggingConfig)
     voice: VoiceConfig = field(default_factory=VoiceConfig)
+    vision: VisionConfig = field(default_factory=VisionConfig)
     base_dir: Path = PROJECT_ROOT
     source: Path | None = None
 
@@ -124,6 +148,7 @@ _SECTIONS = {
     "worker": WorkerConfig,
     "logging": LoggingConfig,
     "voice": VoiceConfig,
+    "vision": VisionConfig,
 }
 
 
@@ -229,6 +254,19 @@ def _validate(config: CompanionConfig) -> None:
         raise ConfigError("[voice] level_interval und max_utterance_s müssen > 0 sein")
     if voice.silence_recover_s < 0:
         raise ConfigError("[voice] silence_recover_s muss >= 0 sein")
+    vision = config.vision
+    if vision.width < 64 or not 1 <= vision.num_poses <= 5:
+        raise ConfigError("[vision] width >= 64 und num_poses 1–5 erwartet")
+    if vision.max_pose_rate < 0 or vision.presence_interval <= 0:
+        raise ConfigError(
+            "[vision] max_pose_rate >= 0 und presence_interval > 0 erwartet"
+        )
+    if not 0 < vision.restart_min_delay <= vision.restart_max_delay:
+        raise ConfigError(
+            "[vision] 0 < restart_min_delay <= restart_max_delay verletzt"
+        )
+    if vision.enabled and not (vision.python.strip() and vision.source.strip()):
+        raise ConfigError("[vision] python und source dürfen nicht leer sein")
     if not (config.logging.to_file or config.logging.stdout):
         raise ConfigError("[logging] to_file und stdout sind beide aus: kein Log")
 

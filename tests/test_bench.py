@@ -278,12 +278,11 @@ def test_pose_measure_stops_after_duration():
 
 
 def test_point_clamps_visibility():
-    point = pose._point(SimpleNamespace(x=0.1, y=0.2, z=-0.3, visibility=1.2))
+    from companion.perception.pose import _point
+
+    point = _point(SimpleNamespace(x=0.1, y=0.2, z=-0.3, visibility=1.2))
     assert point == {"x": 0.1, "y": 0.2, "z": -0.3, "visibility": 1.0}
-    assert (
-        pose._point(SimpleNamespace(x=0, y=0, z=0, visibility=None))["visibility"]
-        == 0.0
-    )
+    assert _point(SimpleNamespace(x=0, y=0, z=0, visibility=None))["visibility"] == 0.0
 
 
 def test_info_cli(tmp_path, capsys):
