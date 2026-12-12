@@ -234,6 +234,35 @@ Allein starten (in Debian, zum Prüfen):
 python -m companion.perception --model runtime/models/pose_landmarker_lite.task [--source URL] [--max-pose-rate N]
 ```
 
+## 3d. Kalibrierung und Kameramodell (M1.5)
+
+`companion.perception.camera_model.CameraIntrinsics` (nur Standardbibliothek):
+Lochkamera mit Verzerrung `k1, k2, p1, p2, k3` wie OpenCV. Koordinaten:
+x rechts, y unten, z Blickrichtung, Meter.
+
+| Methode | Ergebnis |
+|---|---|
+| `pixel_to_ray(u, v)` | Einheitsvektor des Sehstrahls |
+| `pixel_to_point(u, v, depth)` | Raumpunkt bei Tiefe `depth` (entlang z, wie RGB-D) |
+| `project(point)` | Pixel eines Raumpunkts |
+| `ray_angles(u, v)` | Winkel rechts/unten in Grad |
+| `normalized_to_pixel(x, y)` | MediaPipe-Koordinaten 0…1 → Pixel |
+| `scaled(w, h)` | gleiche Kamera für kleinere Bilder (z. B. 640 breit) |
+| `save(path)`, `load(path)` | JSON, `format: 1`, Metadaten unter `meta` |
+
+Kalibrierdatei: `runtime/calibration/<sensor>.json` (z. B.
+`nord2-02-camera.json`), gilt für eine feste Auflösung und Fokuseinstellung.
+
+```
+python -m companion.perception.board [--cols 9 --rows 6 --square-mm 25]
+python -m companion.perception.calibrate --sensor nord2-02/camera --square-mm 25 [--views 20]
+python -m companion.perception.calibrate --sensor nord2-02/camera --square-mm 25 --verify
+```
+
+`calibrate` speichert keine Bilder, nur Eckpunkte im Speicher; Exit-Code 0
+gespeichert, 1 zu wenige Ansichten oder Fehler, 2 Quelle/Datei fehlt.
+`--verify` meldet einmal pro Sekunde den Abstand Kamera → Brettmitte.
+
 ## 4. Kommandozeile
 
 ```

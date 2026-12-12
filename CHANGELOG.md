@@ -4,6 +4,12 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
 ## [Unveröffentlicht]
 
+### Hinzugefügt (M1.5)
+- Kameramodell `perception/camera_model.py` (Pixel → Sehstrahl, Tiefe →
+  Raumpunkt, Verzerrung wie OpenCV, nur Standardbibliothek).
+- Schachbrett-Vorlage (`python -m companion.perception.board`) und
+  Kalibrierung mit Abstandsprüfung (`python -m companion.perception.calibrate`).
+
 ### M1.4 abgeschlossen (2026-12-12)
 - Auf nord2-02 geprüft (TESTING.md Schritte 1–4). Worker-Stopp bricht
   einen laufenden Verbindungsaufbau sofort ab; klare Meldung bei belegtem
