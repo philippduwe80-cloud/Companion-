@@ -4,6 +4,9 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
 ## [Unveröffentlicht]
 
+### M1.6 abgeschlossen (2026-12-13)
+- Dashboard auf nord2-01 geprüft (TESTING.md Schritte 1–6), D14 bestätigt.
+
 ### Hinzugefügt (M1.6)
 - Browser-Dashboard (`python -m companion.dashboard`, FastAPI, Extra
   `dashboard`): Knoten, Module, Sensoren mit Aufnahmeanzeige, Pegel,
