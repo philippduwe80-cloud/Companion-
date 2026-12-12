@@ -350,3 +350,24 @@ def test_backoff_bounds(attempt):
     delay = worker.next_delay(attempt)
     expected = min(2 ** (attempt - 1), 30)
     assert 0.8 * expected <= delay <= expected
+
+
+def test_worker_stop_interrupts_pending_connect(run):
+    # Ein Server, der nie antwortet: Registrierung wartet bis connect_timeout.
+    async def scenario():
+        async def silent(reader, writer):
+            await asyncio.sleep(30)
+
+        server = await asyncio.start_server(silent, "127.0.0.1", 0)
+        port = server.sockets[0].getsockname()[1]
+        worker = make_worker(port, connect_timeout=10.0)
+        job = asyncio.create_task(worker.run())
+        await asyncio.sleep(0.2)
+        loop = asyncio.get_running_loop()
+        started = loop.time()
+        worker.stop()
+        await asyncio.wait_for(job, 2)
+        server.close()
+        return loop.time() - started
+
+    assert run(scenario()) < 1.0

@@ -262,6 +262,24 @@ class WorkerAgent:
             await asyncio.gather(*loops, return_exceptions=True)
             await connection.close()
 
+    async def _connect_or_stop(self) -> LineConnection | None:
+        """Verbindet; bricht sofort ab, wenn ``stop`` aufgerufen wird (None)."""
+        connect = asyncio.create_task(self._connect())
+        stopper = asyncio.create_task(self.stop_event.wait())
+        try:
+            await asyncio.wait({connect, stopper}, return_when=asyncio.FIRST_COMPLETED)
+        finally:
+            stopper.cancel()
+            if not connect.done():
+                connect.cancel()
+            await asyncio.gather(stopper, connect, return_exceptions=True)
+        if connect.cancelled():
+            return None
+        if self.stop_event.is_set() and connect.exception() is None:
+            await connect.result().close()
+            return None
+        return connect.result()  # wirft den Verbindungsfehler weiter
+
     def next_delay(self, attempt: int) -> float:
         """Backoff mit Zufallsanteil, damit Knoten nicht gleichzeitig neu verbinden."""
         base = min(
@@ -277,7 +295,9 @@ class WorkerAgent:
 
         while not self.stop_event.is_set():
             try:
-                connection = await self._connect()
+                connection = await self._connect_or_stop()
+                if connection is None:
+                    break
                 log.info(
                     "Registriert als %s bei %s:%s", self.node_id, self.host, self.port
                 )
