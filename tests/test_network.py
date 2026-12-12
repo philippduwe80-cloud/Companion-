@@ -158,7 +158,9 @@ def test_worker_keeps_retrying_when_server_absent(run):
     run(scenario())
 
 
-def test_stale_connection_is_replaced_on_reregistration(run):
+def test_stale_connection_is_replaced_on_reregistration(run, caplog):
+    caplog.set_level("WARNING", logger="companion.device.server")
+
     async def scenario():
         stack = Stack(heartbeat_timeout=30)
         port = await stack.start()
@@ -185,6 +187,7 @@ def test_stale_connection_is_replaced_on_reregistration(run):
         assert await asyncio.wait_for(reader.read(), 2) == b""
         assert stack.registry.workers["w1"].connect_count == 2
         assert stack.registry.workers["w1"].status == "online"
+        assert "ersetzt bestehende Verbindung" in caplog.text
         writer.close()
 
         worker.stop()

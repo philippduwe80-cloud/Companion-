@@ -42,6 +42,8 @@ docs/          Dokumentation
 | `voice/sources.py` | Audioquellen: PulseAudio, Befehl, WAV, Mocks (M1.2) |
 | `perception/pose.py`, `perception/pipeline.py` | MediaPipe-Pose, Bild-Kette Quelle → Pose → Sensordaten (M1.4) |
 | `perception/runner.py` | Bild-Dienst als Prozess, JSON-Zeilen auf stdout (`python -m companion.perception`) |
+| `perception/camera_model.py` | Kameramodell: Pixel → Sehstrahl, Tiefe → Raumpunkt (M1.5, Standardbibliothek) |
+| `perception/board.py`, `perception/calibrate.py` | Schachbrett-Vorlage, Kalibrierung mit OpenCV (M1.5) |
 | `device/bridge.py` | `ProcessEventBridge`: startet Sensor-Prozess, leitet Zeilen per `send_event` weiter |
 | `perception/sources.py` | Bildquellen: Stream mit Neuverbindung, Datei, Foto, Mocks (M1.2) |
 | `bench/` | Messskripte M1.1 (`python -m companion.bench`), schwere Pakete erst bei Bedarf |

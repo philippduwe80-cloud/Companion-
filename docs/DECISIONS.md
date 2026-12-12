@@ -2,6 +2,20 @@
 
 Format: Datum – Entscheidung – Begründung – Folgen. Neue Einträge oben.
 
+## 2026-12-12 – D13: Kalibrierung als Datei, Sensorschema unverändert
+Die Kamera wird mit einem gedruckten Schachbrett (9×6 Innenecken, 25 mm)
+in der Betriebsauflösung von IP Webcam (640×480) kalibriert; das Ergebnis
+liegt als `runtime/calibration/<sensor>.json` auf dem Kameraknoten.
+`vision.pose` bleibt unverändert (Pixel bzw. 0…1-Koordinaten); Sehstrahlen
+und Raumpunkte berechnet `perception/camera_model.py` erst, wenn mit M1b
+Tiefe dazukommt.
+*Begründung:* Ohne Tiefe ist ein Sehstrahl allein für M1a nicht nutzbar;
+ein stabiles Schema vermeidet eine Versionsänderung ohne Nutzen. Die
+Kalibrierung lässt sich mit `--verify` (Abstand zum Brett) nachprüfen.
+*Folgen:* Neue Kalibrierung nötig bei anderer Auflösung oder anderem Handy;
+Autofokus kann die Werte leicht verschieben.
+*Entschieden von:* Ronny (2026-12-12).
+
 ## 2026-12-12 – D12: Bild-Dienst als Teilprozess des Termux-Workers
 Der Worker auf nord2-02 läuft weiter in Termux (Termux:Boot, Reconnect) und
 startet den Bild-Dienst `python -m companion.perception` per

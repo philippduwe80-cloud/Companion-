@@ -116,6 +116,28 @@ IP Webcam läuft auf nord2-02, Server auf nord2-01 läuft.
 6. Strg+C am Worker: `vision: beendet …`; danach in Termux und in Debian
    `pgrep -af companion.perception` leer.
 
+## Kalibrierung (M1.5) auf nord2-02
+
+1. Vorlage erzeugen (Termux oder Debian):
+   `python -m companion.perception.board` → `runtime/calibration/schachbrett-9x6-25mm.svg`.
+   Mit 100 % (tatsächliche Größe) drucken, flach auf Pappe kleben, ein Feld
+   nachmessen.
+2. In IP Webcam die Auflösung festlegen (dieselbe wie im Betrieb) und,
+   wenn möglich, den Fokus festsetzen.
+3. In Debian (venv aktiv), IP Webcam läuft, gemessene Feldgröße angeben:
+
+   ```
+   python -m companion.perception.calibrate --sensor nord2-02/camera --square-mm 25
+   ```
+
+   Brett langsam durchs Bild bewegen: Mitte, Ecken, nah, fern, schräg. Die
+   Ausgabe sagt, welche Bildbereiche fehlen. Erwartung nach 20 Ansichten:
+   `Gespeichert: runtime/calibration/nord2-02-camera.json`, Fehler unter
+   1 px, Bildwinkel plausibel (Handy-Hauptkamera etwa 65–80° horizontal).
+4. Prüfen: gleicher Befehl mit `--verify`. Brett in 1 m und 2 m Abstand
+   halten (Maßband, gemessen bis zur Brettmitte): Anzeige höchstens etwa
+   3 % daneben.
+
 ## Messungen M1.1 auf den Nord2
 
 Ziel: entscheiden, ob die Nord2 Pose-Erkennung und deutsche Transkription

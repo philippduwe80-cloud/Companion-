@@ -219,6 +219,13 @@ class WorkerServer:
         connection.node_id = record.node_id
 
         if replaced is not None:
+            log.warning(
+                "Neue Anmeldung als %s (%s) ersetzt bestehende Verbindung (%s). "
+                "Wiederholt sich das, laufen zwei Worker mit derselben ID.",
+                record.node_id,
+                connection.peer,
+                getattr(replaced, "peer", "?"),
+            )
             if self.task_manager is not None:
                 self.task_manager.worker_disconnected(record.node_id)
             await replaced.close()
