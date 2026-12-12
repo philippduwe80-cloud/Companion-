@@ -4,6 +4,11 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
 ## [Unveröffentlicht]
 
+### M1.4 abgeschlossen (2026-12-12)
+- Auf nord2-02 geprüft (TESTING.md Schritte 1–4). Worker-Stopp bricht
+  einen laufenden Verbindungsaufbau sofort ab; klare Meldung bei belegtem
+  Server-Port.
+
 ### Hinzugefügt (M1.4)
 - Bild-Dienst `python -m companion.perception` (Pose-Erkennung als Prozess,
   Sensordaten als JSON-Zeilen) und Weiterleitung durch den Worker

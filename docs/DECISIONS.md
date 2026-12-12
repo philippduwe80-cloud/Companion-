@@ -14,7 +14,7 @@ eigenes Netzprotokoll. Der Teilprozess ist allein startbar und testbar.
 *Folgen:* Neustart mit Backoff und Beenden der ganzen Prozessgruppe in
 `device/bridge.py`; ohne Serververbindung werden Bilddaten verworfen.
 Alternative (eigener Worker in Debian) bleibt möglich.
-*Entschieden von:* Vorschlag Claude; Bestätigung durch Ronny offen.
+*Entschieden von:* Ronny (2026-12-12, nach Prüfung auf nord2-02 und Merge von PR #6).
 
 ## 2026-12-11 – D11: Spracherkennung whisper.cpp small-q8_0 als lokaler Dienst
 Transkription (Deutsch) mit whisper.cpp, Modell `ggml-small-q8_0.bin`
