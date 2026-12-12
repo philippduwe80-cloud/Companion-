@@ -12,14 +12,17 @@ import signal
 from dataclasses import replace
 
 from companion.config import CompanionConfig
+from companion.core.privacy import DEFAULT_FILE, PrivacyStore, SensorSwitch
 from companion.core.registry import WorkerRegistry
 from companion.core.runtime import CompanionCore
 from companion.core.tasks import TaskManager
 from companion.device.bridge import ProcessEventBridge
 from companion.device.server import WorkerServer
+from companion.device.switched import SwitchedBridge, WorkerPrivacy
 from companion.device.worker import WorkerAgent
 from companion.modules.heartbeat import HeartbeatModule
 from companion.modules.observer import ObserverModule
+from companion.modules.privacy import PrivacyModule
 
 log = logging.getLogger(__name__)
 
@@ -52,8 +55,24 @@ class ServerNode:
         # Observer zuerst registrieren, damit er keine Ereignisse verpasst.
         self.core.register(ObserverModule(self.core.bus, level=logging.INFO))
         self.core.register(HeartbeatModule(self.core.bus))
+        # Datenschutz-Schalter (M1.7) vor den Sensoren, damit sie den Stand
+        # beim Start schon kennen.
+        self.switches = {
+            "camera": SensorSwitch("camera"),
+            "microphone": SensorSwitch("microphone"),
+        }
+        self.privacy = PrivacyModule(
+            self.core.bus,
+            PrivacyStore(config.resolve(DEFAULT_FILE)),
+            self.switches,
+            self.push_privacy,
+            source=config.node.id,
+        )
+        self.core.register(self.privacy)
         if config.voice.enabled:
-            self.core.register(build_voice_module(config, self.core.bus))
+            self.core.register(
+                build_voice_module(config, self.core.bus, self.switches["microphone"])
+            )
         if config.dashboard.enabled:
             self.core.register(build_dashboard_module(self))
 
@@ -64,7 +83,21 @@ class ServerNode:
             "workers": self.registry.snapshot(),
             "modules": self.core.status_snapshot(),
             "bus_dropped": self.core.bus.dropped,
+            "privacy": self.privacy.snapshot(),
         }
+
+    async def push_privacy(self, states: dict[str, bool], node_id: str | None):
+        """Schaltzustand als Aufgabe ``privacy.set`` an Worker schicken."""
+        targets = (
+            [node_id]
+            if node_id is not None
+            else [w.node_id for w in self.registry.online_workers()]
+        )
+        for target in targets:
+            try:
+                await self.tasks.assign(target, "privacy.set", {"sensors": states})
+            except RuntimeError as error:
+                log.warning("privacy.set an %s nicht zugestellt: %s", target, error)
 
     def stop(self) -> None:
         self.core.stop_event.set()
@@ -122,7 +155,7 @@ class ServerNode:
                 print("Unbekannter Befehl.")
 
 
-def build_voice_module(config: CompanionConfig, bus):
+def build_voice_module(config: CompanionConfig, bus, switch=None):
     """Audio-Dienst (M1.3) mit aufgelösten Pfaden (``~`` und relativ)."""
     from companion.voice.service import VoiceModule
 
@@ -133,7 +166,7 @@ def build_voice_module(config: CompanionConfig, bus):
         model=str(config.resolve(os.path.expanduser(voice.model))),
     )
     log.info("Audio-Dienst aktiv: Quelle %s, Modell %s", voice.source, voice.model)
-    return VoiceModule(bus, voice, config.node.id)
+    return VoiceModule(bus, voice, config.node.id, switch=switch)
 
 
 def build_dashboard_module(node: ServerNode):
@@ -156,6 +189,7 @@ def build_dashboard_module(node: ServerNode):
         node.snapshot,
         node.config.node.id,
         token=dash.token,
+        on_request=node.privacy.request,
         snapshot_interval=dash.snapshot_interval,
         min_delay=dash.restart_min_delay,
         max_delay=dash.restart_max_delay,
@@ -237,18 +271,32 @@ def build_vision_bridge(config: CompanionConfig, agent: WorkerAgent):
 
 async def run_worker(config: CompanionConfig) -> None:
     agent = build_worker(config)
-    bridge = build_vision_bridge(config, agent) if config.vision.enabled else None
+    camera = SensorSwitch("camera")
+    privacy = WorkerPrivacy(
+        PrivacyStore(config.resolve(DEFAULT_FILE)),
+        {"camera": camera, "microphone": SensorSwitch("microphone")},
+    )
+    agent.register_handler("privacy.set", privacy.handle)
+    vision = None
+    if config.vision.enabled:
+        vision = SwitchedBridge(
+            build_vision_bridge(config, agent),
+            camera,
+            f"{config.node.id}/camera",
+            agent.send_event,
+        )
+        privacy.reporters["camera"] = vision.report_off
 
     def stop() -> None:
         agent.stop()
-        if bridge is not None:
-            bridge.stop()
+        if vision is not None:
+            vision.stop()
 
     _install_signal_handlers(stop)
-    if bridge is None:
+    if vision is None:
         await agent.run()
         return
-    jobs = [asyncio.create_task(agent.run()), asyncio.create_task(bridge.run())]
+    jobs = [asyncio.create_task(agent.run()), asyncio.create_task(vision.run())]
     try:
         await asyncio.gather(*jobs)
     finally:

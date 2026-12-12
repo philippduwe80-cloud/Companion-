@@ -1,11 +1,13 @@
 """FastAPI-Anwendung des Dashboards (M1.6, D10). Nur mit Extra ``dashboard``.
 
-Nur lesend. Endpunkte (docs/API.md §4):
+Endpunkte (docs/API.md §4):
 
 - ``GET /`` Seite, ``GET /static/…`` Skript und Stil
 - ``GET /api/state`` aktueller Zustand als JSON
 - ``GET /api/stream`` Zustand fortlaufend als Server-Sent Events
 - ``GET /healthz`` Lebenszeichen (ohne Token)
+- ``POST /api/privacy`` Kamera/Mikrofon schalten (M1.7, D15), nur wenn ein
+  Token gesetzt ist; sonst 403. Body ``{"sensor": "camera", "enabled": false}``.
 
 Mit Token (``[dashboard] token``) braucht jede Anfrage außer ``/healthz``
 ``?token=…`` oder das Cookie, das beim ersten Aufruf mit Token gesetzt wird.
@@ -16,6 +18,7 @@ from __future__ import annotations
 import asyncio
 import json
 import secrets
+from collections.abc import Callable
 from pathlib import Path
 
 from fastapi import FastAPI, Request
@@ -31,9 +34,14 @@ OPEN_PATHS = {"/healthz"}
 # (damit die Altersangaben weiterlaufen).
 STREAM_INTERVAL_S = 0.2
 STREAM_IDLE_S = 1.0
+SENSORS = ("camera", "microphone")
 
 
-def create_app(state: DashboardState, token: str = "") -> FastAPI:
+def create_app(
+    state: DashboardState,
+    token: str = "",
+    on_request: Callable[[str, bool], None] | None = None,
+) -> FastAPI:
     app = FastAPI(
         title="Companion Dashboard",
         docs_url=None,
@@ -74,6 +82,34 @@ def create_app(state: DashboardState, token: str = "") -> FastAPI:
             state_events(state, request.is_disconnected),
             media_type="text/event-stream",
             headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
+        )
+
+    @app.post("/api/privacy")
+    async def set_privacy(request: Request):
+        # Schalten nur mit Token: die Middleware hat es dann schon geprüft.
+        if not token or on_request is None:
+            return JSONResponse(
+                {"detail": "Schalten nur mit Token ([dashboard] token)"}, 403
+            )
+        if request.headers.get("content-type", "").split(";")[0] != (
+            "application/json"
+        ):
+            return JSONResponse({"detail": "JSON erwartet"}, 415)
+        try:
+            body = await request.json()
+        except ValueError:
+            return JSONResponse({"detail": "Ungültiges JSON"}, 400)
+        if not isinstance(body, dict):
+            return JSONResponse({"detail": "Objekt erwartet"}, 400)
+        sensor = body.get("sensor")
+        enabled = body.get("enabled")
+        if sensor not in SENSORS or not isinstance(enabled, bool):
+            return JSONResponse(
+                {"detail": "sensor (camera|microphone) und enabled (bool) nötig"}, 400
+            )
+        on_request(sensor, enabled)
+        return JSONResponse(
+            {"accepted": True, "sensor": sensor, "enabled": enabled}, 202
         )
 
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")

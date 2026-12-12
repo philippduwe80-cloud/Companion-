@@ -230,6 +230,17 @@ class ParecSource(CommandAudioSource):
                 break
         self.open()
 
+    def release(self, run=subprocess.run) -> None:
+        """Mikrofon für Android freigeben (Datenschutz-Schalter, M1.7).
+
+        ``module-sles-source`` hält die Android-Aufnahme offen, auch wenn
+        ``parec`` beendet ist; es wird entladen. ``recover`` lädt es wieder.
+        """
+        self.close()
+        if "module-sles-source" in _pactl(run, "list", "short", "modules"):
+            _pactl(run, "unload-module", "module-sles-source")
+            log.info("module-sles-source entladen, Mikrofon freigegeben")
+
 
 def _pactl(run, *arguments: str) -> str:
     try:

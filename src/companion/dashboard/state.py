@@ -45,6 +45,9 @@ class DashboardState:
         self.version = 0
         self.node: str | None = None
         self.feed_connected = False
+        # Schaltknöpfe nur, wenn der Server es erlaubt (Token gesetzt, M1.7).
+        self.controls = False
+        self.privacy: dict[str, Any] = {}
         self.last_message: float | None = None
         self.lines = 0
         self.invalid = 0
@@ -73,6 +76,7 @@ class DashboardState:
             kind = message["type"]
             if kind == "hello":
                 self.node = str(message.get("node") or "")
+                self.controls = bool(message.get("controls"))
                 self.set_connected(True)
             elif kind == "snapshot":
                 self._apply_snapshot(message)
@@ -102,6 +106,9 @@ class DashboardState:
             "modules": modules,
             "bus_dropped": message.get("bus_dropped", 0),
         }
+        privacy = message.get("privacy")
+        if isinstance(privacy, dict):
+            self._set_privacy(privacy)
         self.snapshot_at = self.clock()
 
     def _apply_event(self, name: str, source: Any, data: dict[str, Any]) -> bool:
@@ -151,6 +158,11 @@ class DashboardState:
                 "recording": bool(data.get("recording")),
                 "at": now,
             }
+        elif name == "privacy.changed":
+            self._set_privacy(data["sensors"])
+            self.notices.appendleft(
+                {"name": name, "source": source, "data": data, "at": now}
+            )
         elif name in NOTICE_EVENTS:
             self.notices.appendleft(
                 {"name": name, "source": source, "data": data, "at": now}
@@ -158,6 +170,27 @@ class DashboardState:
         else:
             return False
         return True
+
+    def _set_privacy(self, sensors: Any) -> None:
+        if not isinstance(sensors, dict):
+            raise TypeError("privacy muss ein Objekt sein")
+        self.privacy = {
+            str(name): {
+                "enabled": bool(entry.get("enabled")),
+                "changed_at": entry.get("changed_at"),
+                "by": entry.get("by"),
+            }
+            for name, entry in sensors.items()
+            if isinstance(entry, dict)
+        }
+
+    def apply_privacy_demo(self, sensor: str, enabled: bool) -> None:
+        """Nur Demo: Schalter direkt setzen, Sensorzustand passend dazu."""
+        self.privacy[sensor] = {"enabled": enabled, "changed_at": None, "by": "demo"}
+        for entry in self.sensors.values():
+            if entry.get("sensor_type") == sensor:
+                entry.update(enabled=enabled, recording=enabled, at=self.clock())
+        self.version += 1
 
     def _apply_pose(self, data: dict[str, Any], now: float) -> None:
         if data.get("person_index", 0) != 0:
@@ -211,6 +244,8 @@ class DashboardState:
                 "invalid": self.invalid,
             },
             "server": {**self.snapshot, "age_s": age(self.snapshot_at)},
+            "controls": self.controls,
+            "privacy": self.privacy,
             "sensors": {k: aged(v) for k, v in self.sensors.items()},
             "audio": {
                 "level": aged(self.level),

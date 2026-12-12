@@ -4,6 +4,18 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
 ## [Unveröffentlicht]
 
+### Hinzugefügt (M1.7)
+- Datenschutz-Schalter für Kamera und Mikrofon (D15): `companion privacy
+  [camera|microphone|all] [on|off]` auf dem Server, Knöpfe im Dashboard
+  (nur mit Token, `POST /api/privacy`), Zustand in `runtime/privacy.json`
+  (übersteht Neustarts, unlesbar = alles aus).
+- Server-Modul `privacy`, Aufgabe `privacy.set` an Worker (Worker merkt
+  sich den Stand), Ereignis `privacy.changed`; `TaskManager.assign`.
+- Mikrofon aus: `parec` beendet, `module-sles-source` entladen; Kamera aus:
+  Bild-Dienst beendet (`SwitchedBridge`).
+- Dashboard: Karte „Aufnahme“ mit Zustand je Sensor; Rückweg Dashboard →
+  Server über stdout (Erweiterung von D14).
+
 ### M1.6 abgeschlossen (2026-12-13)
 - Dashboard auf nord2-01 geprüft (TESTING.md Schritte 1–6), D14 bestätigt.
 

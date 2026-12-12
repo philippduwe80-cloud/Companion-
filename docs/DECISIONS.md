@@ -2,6 +2,30 @@
 
 Format: Datum – Entscheidung – Begründung – Folgen. Neue Einträge oben.
 
+## 2026-12-13 – D15: Datenschutz-Schalter im Server, schaltbar per Befehl und Dashboard
+Der Server führt je Sensortyp (`camera`, `microphone`) einen Schalter und
+speichert ihn in `runtime/privacy.json`. Geschaltet wird mit
+`companion privacy <camera|microphone|all> <on|off>` in Termux auf nord2-01
+(schreibt die Datei, der Server prüft sie jede Sekunde) oder im Dashboard,
+aber nur, wenn ein Token gesetzt ist. Das Dashboard schickt den Wunsch als
+JSON-Zeile auf stdout an den Server zurück (Rückweg zu D14). Der Server
+schickt den Stand als Aufgabe `privacy.set` an alle Worker, beim Verbinden
+sofort; der Worker speichert ihn ebenfalls in `runtime/privacy.json`.
+„Aus“ heißt: Mikrofon: `parec` beendet und `module-sles-source` entladen,
+damit Android das Mikrofon freigibt (whisper-server bleibt geladen).
+Kamera: Bild-Dienst (Teilprozess, D12) beendet.
+*Begründung:* Ein Ort für den Zustand, keine Protokolländerung (Aufgaben
+gibt es seit M0), kein zusätzlicher Port. Datei statt Socket: der Befehl
+wirkt auch, wenn der Server gerade nicht läuft, und der Zustand übersteht
+Neustarts. Ohne Token könnte jeder im WLAN schalten, daher dann nur Anzeige.
+*Folgen:* Ausgeschaltet bleibt ausgeschaltet, auch nach Neustart und ohne
+Serververbindung. Eine unlesbare Datei gilt als „alles aus“ (sicherer
+Zustand). Grenze: Die App IP Webcam hält die Kamera weiter offen; Termux
+kann sie ohne Root nicht beenden. Ganz aus ist die Kamera nur, wenn IP
+Webcam von Hand gestoppt wird. Der Befehl schaltet nur auf dem Server-Knoten.
+*Entschieden von:* Ronny (2026-12-13; Dashboard + Befehl, Vorschläge zu
+„aus“, Neustart, Worker-Gedächtnis und Anzeige bestätigt).
+
 ## 2026-12-12 – D14: Dashboard als Teilprozess des Servers, Daten über stdin
 Das Dashboard (`python -m companion.dashboard`, FastAPI/uvicorn) läuft in
 Debian-proot auf nord2-01. Der Server in Termux startet es als Teilprozess

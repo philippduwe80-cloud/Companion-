@@ -265,7 +265,7 @@ def test_server_node_registers_dashboard_only_when_enabled():
     assert "dashboard" in node.core.status_snapshot()
     snapshot = node.snapshot()
     assert snapshot["node"] == "s"
-    assert set(snapshot) == {"node", "workers", "modules", "bus_dropped"}
+    assert set(snapshot) == {"node", "workers", "modules", "bus_dropped", "privacy"}
 
 
 # -- Konfiguration ------------------------------------------------------------
@@ -343,8 +343,8 @@ def client_for():
 
     from companion.dashboard.app import create_app
 
-    def make(state, token=""):
-        return TestClient(create_app(state, token=token))
+    def make(state, token="", on_request=None):
+        return TestClient(create_app(state, token=token, on_request=on_request))
 
     return make
 
@@ -396,3 +396,131 @@ def test_state_events_stream_on_change(run):
     assert len(chunks) == 2
     assert all(c.startswith("data: ") and c.endswith("\n\n") for c in chunks)
     assert json.loads(chunks[1][6:])["vision"]["persons"]["count"] == 1
+
+
+# -- Datenschutz-Schalter (M1.7) ----------------------------------------------
+
+
+def test_app_switch_needs_token(client_for):
+    calls = []
+    client = client_for(DashboardState(), on_request=lambda *a: calls.append(a))
+    response = client.post("/api/privacy", json={"sensor": "camera", "enabled": False})
+    assert response.status_code == 403
+    assert calls == []
+
+
+def test_app_switch_with_token(client_for):
+    calls = []
+    client = client_for(
+        DashboardState(), token="geheim", on_request=lambda *a: calls.append(a)
+    )
+    body = {"sensor": "camera", "enabled": False}
+    assert client.post("/api/privacy", json=body).status_code == 401
+    ok = client.post("/api/privacy?token=geheim", json=body)
+    assert ok.status_code == 202
+    assert calls == [("camera", False)]
+    # Cookie reicht; ungültige Eingaben werden abgewiesen
+    assert (
+        client.post("/api/privacy", json={"sensor": "x", "enabled": 1}).status_code
+        == 400
+    )
+    assert (
+        client.post(
+            "/api/privacy",
+            content="sensor=camera",
+            headers={"content-type": "text/plain"},
+        ).status_code
+        == 415
+    )
+    assert calls == [("camera", False)]
+
+
+def test_state_tracks_privacy_and_controls():
+    state = DashboardState()
+    state.apply({"type": "hello", "node": "n", "controls": True})
+    state.apply(
+        {
+            "type": "snapshot",
+            "workers": {},
+            "modules": {},
+            "privacy": {"camera": {"enabled": True, "by": "start"}},
+        }
+    )
+    assert state.to_dict()["controls"] is True
+    assert state.to_dict()["privacy"]["camera"]["enabled"] is True
+    assert state.apply(
+        {
+            "type": "event",
+            "name": "privacy.changed",
+            "source": "n",
+            "payload": {"sensors": {"camera": {"enabled": False, "by": "cli"}}},
+        }
+    )
+    view = state.to_dict()
+    assert view["privacy"]["camera"] == {
+        "enabled": False,
+        "changed_at": None,
+        "by": "cli",
+    }
+    assert view["notices"][0]["name"] == "privacy.changed"
+
+
+def test_demo_requester_switches_state():
+    from companion.dashboard.runner import demo_requester
+
+    state = DashboardState()
+    lines = demo_lines(controls=True)
+    for _ in range(3):
+        state.apply(next(lines)[1])
+    assert state.controls is True
+    demo_requester(state)("camera", False)
+    view = state.to_dict()
+    assert view["privacy"]["camera"]["enabled"] is False
+    camera = [s for s in view["sensors"].values() if s["sensor_type"] == "camera"]
+    assert camera and not camera[0]["recording"]
+
+
+def test_stdout_requester_writes_bridge_line():
+    from companion.dashboard.runner import stdout_requester
+
+    out = io.StringIO()
+    stdout_requester(out)("microphone", True)
+    line = json.loads(out.getvalue())
+    assert line == {
+        "name": "privacy.request",
+        "data": {"sensor": "microphone", "enabled": True},
+    }
+
+
+def _module(token, on_request):
+    return DashboardModule(
+        EventBus(), ["true"], dict, "n", token=token, on_request=on_request
+    )
+
+
+def test_feed_module_accepts_requests_only_with_token(run):
+    calls = []
+
+    async def request(sensor, enabled, by):
+        if sensor not in ("camera", "microphone"):
+            raise ValueError("unbekannt")
+        calls.append((sensor, enabled, by))
+
+    async def scenario():
+        open_module = _module("", request)
+        assert open_module.hello()["controls"] is False
+        await open_module.handle_line(
+            "privacy.request", {"sensor": "camera", "enabled": False}
+        )
+        guarded = _module("geheim", request)
+        assert guarded.hello()["controls"] is True
+        await guarded.handle_line("vision.pose", {})
+        await guarded.handle_line("privacy.request", {"sensor": "x", "enabled": False})
+        await guarded.handle_line(
+            "privacy.request", {"sensor": "camera", "enabled": False}
+        )
+        return guarded
+
+    guarded = run(scenario())
+    assert calls == [("camera", False, "dashboard")]
+    assert guarded.requests == 1

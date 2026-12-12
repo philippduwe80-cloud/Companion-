@@ -44,7 +44,8 @@ enabled = false
 host = "0.0.0.0"
 port = 8000
 # Zugangstoken; leer = ohne. Nur in config/local.toml eintragen (nicht im Git)
-# oder per Umgebung COMPANION_DASHBOARD_TOKEN.
+# oder per Umgebung COMPANION_DASHBOARD_TOKEN. Nur mit Token zeigt das
+# Dashboard Knöpfe für Kamera/Mikrofon (M1.7, D15); ohne nur Anzeige.
 token = ""
 launcher = "proot-distro login debian --"
 python = "~/.venvs/companion/bin/python"

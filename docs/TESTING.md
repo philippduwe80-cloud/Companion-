@@ -33,6 +33,7 @@ Die FastAPI-Tests des Dashboards laufen nur mit `pip install -e ".[dev,dashboard
 | `test_config.py` | mitgelieferte Konfigurationen, Standardwerte, Umgebungs-Overrides, Fehlermeldungen |
 | `test_logging.py` | Logging ohne stdout, Rotation der Logdatei, Übergabe der `[logging]`-Werte durch die CLI, Meldungen von `run-forever.sh` (Absturz, Neustart, Konfigurationsfehler) |
 | `test_bus.py` | Event-Validierung, Verteilung inkl. Wildcard, kein Blockieren bei vollen Queues |
+| `test_privacy.py` | Datenschutz-Schalter: Datei (kaputt = aus), Server-Modul, `privacy.set` an Worker, Kamera-/Mikrofon-Schaltung, CLI |
 | `test_supervisor.py` | Neustart mit Backoff, Abschalten nach 5 Fehlern, Abbruch hängender Module |
 | `test_protocol.py` | Kodierung, Pflichtfelder, Versionsprüfung, altes Format wird abgewiesen |
 | `test_registry_tasks.py` | Registrierung, Ersetzen alter Verbindungen, Aufgaben-Zustände |
@@ -174,6 +175,41 @@ Voraussetzung: Debian-proot auf nord2-01, Server läuft in Termux.
    → Seite zeigt „Dashboard nicht erreichbar“; in Termux und Debian ist
    `pgrep -af companion.dashboard` leer. Nach Serverstart verbindet sich die
    Seite von selbst wieder.
+
+## Datenschutz-Schalter (M1.7) auf nord2-01 und nord2-02
+
+Voraussetzung: M1.6 läuft (Server mit Dashboard auf nord2-01, Worker mit
+Bild-Dienst auf nord2-02, Mikrofon an). Auf beiden Handys `git pull`, vor
+Vordergrundstarts die Boot-Instanz mit `sh scripts/stop.sh` anhalten.
+
+1. In `config/local.toml` auf nord2-01 `[dashboard] token = "…"` setzen
+   (sonst gibt es keine Knöpfe). Server und Worker starten. Dashboard
+   `http://<ip-von-nord2-01>:8000/?token=<token>`. Erwartung: Karte
+   „Aufnahme“ oben, Kamera und Mikrofon „● Aufnahme“ mit Knopf
+   „Ausschalten“. Ohne Token in der Konfiguration: keine Knöpfe, Hinweis
+   „Nur Anzeige“.
+2. Mikrofon im Dashboard ausschalten. Erwartung in ≤ 2 s: „Aus“, Pegel
+   bleibt stehen, keine Transkripte mehr; Log `Mikrofon per
+   Datenschutz-Schalter ausgeschaltet`; in Termux zeigt `pactl list short
+   modules | grep sles` nichts; die grüne Mikrofonanzeige von Android
+   erlischt (bitte beobachten, ob sie das tut). Einschalten → wieder
+   „● Aufnahme“, Pegel und Transkripte laufen.
+3. Kamera im Dashboard ausschalten. Erwartung: „Aus“, Strichfigur
+   verschwindet; auf nord2-02 im Log `camera per Datenschutz-Schalter
+   ausgeschaltet`, `pgrep -af companion.perception` leer. IP Webcam läuft
+   weiter (bekannte Grenze). Einschalten → Pose kommt nach einigen Sekunden
+   wieder.
+4. Befehl: auf nord2-01 `python -m companion privacy all off`. Erwartung:
+   Ausgabe `camera AUS …`, `microphone AUS …`; Dashboard zeigt innerhalb
+   von ca. 1 s beide „Aus“. `python -m companion privacy` zeigt den Stand.
+5. Neustart: Server und Worker beenden und neu starten (beide noch aus).
+   Erwartung: beide bleiben „Aus“, kein Pose-Prozess, kein `parec`.
+6. Ohne Server: Kamera ist aus, Server beenden, Worker auf nord2-02 neu
+   starten. Erwartung: Bild-Dienst startet nicht (Worker merkt sich den
+   Stand). Server wieder starten, `python -m companion privacy all on` →
+   beides läuft wieder.
+7. Auf nord2-02 `python -m companion privacy camera off` → Fehlermeldung
+   „Schalten nur auf dem Server-Knoten“, nichts ändert sich.
 
 ## Messungen M1.1 auf den Nord2
 

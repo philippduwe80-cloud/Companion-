@@ -58,8 +58,13 @@
    `task_result`. Bricht die Verbindung vorher ab, setzt der Core die Aufgabe
    auf `failed` (`worker_disconnected`).
 
-Eingebauter Aufgabentyp: `test` (Echo der Parameter). Weitere Typen über
-`WorkerAgent.register_handler(task_type, async_handler)`.
+Eingebaute Aufgabentypen: `test` (Echo der Parameter) und `privacy.set`
+(M1.7, D15): `parameters: {"sensors": {"camera": bool, "microphone": bool}}`,
+Ergebnis `{"applied": {…}}`; der Worker speichert den Stand in
+`runtime/privacy.json`. Weitere Typen über
+`WorkerAgent.register_handler(task_type, async_handler)`. Der Server vergibt
+Aufgaben nach Fähigkeit (`TaskManager.submit_task`) oder an einen bestimmten
+Worker (`TaskManager.assign`).
 
 ### Kompatibilität
 
@@ -267,7 +272,8 @@ gespeichert, 1 zu wenige Ansichten oder Fehler, 2 Quelle/Datei fehlt.
 
 Browser-Seite mit Knotenstatus, Modulen, Sensoren (Aufnahmeanzeige), Pegel,
 Sprachaktivität, letzten Transkripten, Personenzahl und Pose als
-Strichfigur. Nur Anzeige, keine Schalter (die folgen mit M1.7). Es gibt
+Strichfigur, dazu oben die Aufnahmeanzeige mit Schaltern für Kamera und
+Mikrofon (M1.7, §3f; Schalter nur mit Token). Es gibt
 kein Kamerabild und keinen Ton: auf dem Bus liegen nur strukturierte
 Sensordaten (D8).
 
@@ -279,12 +285,15 @@ es mit Backoff neu und schreibt JSON-Zeilen in dessen stdin:
 
 | `type` | Wann | Inhalt |
 |---|---|---|
-| `hello` | einmal je Start, erste Zeile | `feed_version` (1), `node`, `token`, `sent_at` |
-| `snapshot` | alle `snapshot_interval` s (2 s) | `node`, `workers` (wie Konsole `workers`), `modules` (Status je Modul), `bus_dropped` |
+| `hello` | einmal je Start, erste Zeile | `feed_version` (1), `node`, `token`, `controls` (Schalten erlaubt), `sent_at` |
+| `snapshot` | alle `snapshot_interval` s (2 s) | `node`, `workers` (wie Konsole `workers`), `modules` (Status je Modul), `bus_dropped`, `privacy` (Schalter, §3f) |
 | `event` | jedes Bus-Ereignis | `name`, `source`, `created_at`, `confidence`, `payload` (bei `vision.pose` ohne `world_landmarks`) |
 
 Endet stdin (Server beendet), endet das Dashboard. Das Token reist über
-stdin, nicht über die Kommandozeile.
+stdin, nicht über die Kommandozeile. Rückweg (M1.7): Schaltwünsche schreibt
+das Dashboard als `{"name": "privacy.request", "data": {"sensor": …,
+"enabled": …}}` auf stdout; der Server nimmt sie nur an, wenn ein Token
+gesetzt ist, und verwirft alle anderen Zeilen.
 
 **HTTP** (FastAPI/uvicorn, `[dashboard] host`/`port`, Standard
 `0.0.0.0:8000`):
@@ -295,6 +304,7 @@ stdin, nicht über die Kommandozeile.
 | `GET /api/state` | Zustand als JSON (Aufbau wie unten) |
 | `GET /api/stream` | Zustand als Server-Sent Events (`data: {…}`), bei Änderung höchstens alle 0,2 s, sonst einmal je Sekunde |
 | `GET /healthz` | `{"ok": true, "feed_connected": …}`, ohne Token |
+| `POST /api/privacy` | Body `{"sensor": "camera"\|"microphone", "enabled": bool}` (JSON) → 202; ohne gesetztes Token 403, falsches Token 401, ungültig 400/415 |
 
 Mit Token (`[dashboard] token` bzw. `COMPANION_DASHBOARD_TOKEN`) braucht
 jede andere Anfrage `?token=…` oder das Cookie `companion_token`, das beim
@@ -302,12 +312,13 @@ ersten Aufruf mit richtigem Token gesetzt wird; sonst 401. Ohne Token ist
 die Seite für alle im WLAN lesbar.
 
 Zustand (`/api/state`): `feed` (`connected`, `node`, `age_s`, `lines`,
-`invalid`), `server` (letzte Momentaufnahme + `age_s`), `sensors` (je
+`invalid`), `server` (letzte Momentaufnahme + `age_s`), `controls`,
+`privacy` (je Sensortyp `enabled`, `changed_at`, `by`), `sensors` (je
 Sensor `sensor_type`, `enabled`, `recording`), `audio` (`level`, `vad`,
 `transcripts`), `vision` (`persons`, `pose` mit `landmarks` als
 `[x, y, visibility]`, `pose_rate` je Sekunde über 5 s), `notices`
 (`worker.connected`/`disconnected`, `module.failed`, `voice.recovered`,
-`system.startup`). `age_s` misst das Dashboard selbst ab Empfang, damit
+`privacy.changed`, `system.startup`). `age_s` misst das Dashboard selbst ab Empfang, damit
 abweichende Uhren der Geräte nicht stören.
 
 ```
@@ -318,6 +329,30 @@ python -m companion.dashboard --demo [--host H --port P]   # Vorführdaten
 Exit-Codes: 0 ok, 3 keine gültige `hello`-Zeile, 4 FastAPI fehlt bzw.
 Port belegt oder ungültige Argumente.
 
+## 3f. Datenschutz-Schalter (M1.7, D15)
+
+Schalter je Sensortyp `camera` und `microphone`, geführt vom Modul
+`privacy` im Server (`companion.modules.privacy`), Bausteine in
+`companion.core.privacy` (nur Standardbibliothek).
+
+- **Datei** `runtime/privacy.json` (Server und Worker):
+  `{"schema_version": 1, "sensors": {"camera": {"enabled": false,
+  "changed_at": "…", "by": "cli|dashboard|server"}, …}}`. Fehlt sie, ist
+  alles an; ist sie unlesbar oder ungültig, ist alles **aus**.
+- **Schalten:** `companion privacy …` (§4) schreibt die Datei, der Server
+  übernimmt sie innerhalb von 1 s; das Dashboard über `POST /api/privacy`
+  (§3e).
+- **Wirkung:** Mikrofon (Server): `VoiceModule` schließt die Quelle und
+  entlädt bei `parec` `module-sles-source` (`ParecSource.release`); beim
+  Einschalten wird es neu geladen. Kamera (Worker): `SwitchedBridge` beendet
+  den Bild-Dienst bzw. startet ihn wieder.
+- **Ereignisse:** `privacy.changed` (Server, `payload.sensors` wie in der
+  Datei, beim Start mit `reason: "start"`); `sensor.state` mit
+  `enabled: false, recording: false` vom ausgeschalteten Sensor, die Kamera
+  meldet das auch auf jedes `privacy.set` hin, solange sie aus ist.
+- **Grenze:** IP Webcam hält die Kamera offen, auch wenn der Bild-Dienst
+  beendet ist; ganz aus nur durch Stoppen der App.
+
 ## 4. Kommandozeile
 
 ```
@@ -325,7 +360,12 @@ companion [--config PFAD] status            Knoten- und Ordnerstatus
 companion [--config PFAD] server [--console]
 companion [--config PFAD] worker
 companion [--config PFAD] run [--console]   Rolle aus [node] role
+companion [--config PFAD] privacy [camera|microphone|all] [on|off]
+                                            Datenschutz-Schalter (§3f);
+                                            ohne on/off nur anzeigen
 ```
+
+`privacy … on|off` geht nur auf dem Server-Knoten (sonst Exit-Code 2).
 
 Exit-Codes: 0 ok, 1 Laufzeitfehler bzw. fehlende Ordner bei `status`,
 2 Konfigurationsfehler.
@@ -347,5 +387,4 @@ mit `--protocol` im Ergebnis und in `listen-<zeit>/protocol.jsonl`.
 
 ## 5. Geplant
 
-Schalter für Kamera/Mikrofon (M1.7), Verwaltung per FastAPI und ROS-2-Topics
-(M1b), siehe docs/ROADMAP.md.
+Verwaltung per FastAPI und ROS-2-Topics (M1b), siehe docs/ROADMAP.md.

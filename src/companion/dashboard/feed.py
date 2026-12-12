@@ -9,6 +9,10 @@ Bild-Dienst, D12) und schreibt in dessen stdin JSON-Zeilen:
    ``snapshot_interval`` Sekunden
 3. ``{"type": "event", "name": …, "source": …, …}`` – jedes Bus-Ereignis
 
+Rückweg (M1.7, D15): Das Dashboard schreibt Schaltwünsche als
+``{"name": "privacy.request", "data": {"sensor": …, "enabled": …}}`` auf
+stdout. Sie werden nur angenommen, wenn ein Token gesetzt ist.
+
 Das Token reist über stdin statt über die Kommandozeile, damit es nicht in
 der Prozessliste steht. Bilder und Audio gibt es auf dem Bus nicht, also auch
 nicht im Dashboard (D8). ``world_landmarks`` werden weggelassen, das
@@ -22,7 +26,7 @@ import contextlib
 import json
 import os
 import shlex
-from collections.abc import Callable, Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from typing import Any
 
 from companion.core.bus import WILDCARD
@@ -90,8 +94,10 @@ def dashboard_command(
     return [*parts, "sh", "-c", f"exec {python} {shlex.join(args)}"]
 
 
-async def _ignore(name: str, data: dict[str, Any]) -> None:
-    """Das Dashboard sendet keine Ereignisse zurück."""
+REQUEST_EVENT = "privacy.request"
+
+# Schaltwunsch aus dem Dashboard: ``(sensor, enabled, by)`` (M1.7).
+Request = Callable[[str, bool, str], Awaitable[None]]
 
 
 class DashboardModule(CompanionModule):
@@ -107,6 +113,7 @@ class DashboardModule(CompanionModule):
         snapshot: Snapshot,
         node_id: str,
         token: str = "",
+        on_request: Request | None = None,
         snapshot_interval: float = 2.0,
         min_delay: float = 2.0,
         max_delay: float = 60.0,
@@ -115,12 +122,14 @@ class DashboardModule(CompanionModule):
         self.snapshot = snapshot
         self.node_id = node_id
         self.token = token
+        self.on_request = on_request
+        self.requests = 0
         self.snapshot_interval = snapshot_interval
         self.lines = 0
         self.bridge = ProcessEventBridge(
             "dashboard",
             command,
-            _ignore,
+            self.handle_line,
             min_delay=min_delay,
             max_delay=max_delay,
             feed=self.feed,
@@ -138,12 +147,36 @@ class DashboardModule(CompanionModule):
             await asyncio.gather(stopper, return_exceptions=True)
             await bridge
 
+    @property
+    def controls(self) -> bool:
+        """Schalten aus dem Browser nur mit Token (D15)."""
+        return bool(self.token) and self.on_request is not None
+
+    async def handle_line(self, name: str, data: dict[str, Any]) -> None:
+        """Zeile auf stdout des Dashboards: nur ``privacy.request`` erlaubt."""
+        if name != REQUEST_EVENT:
+            self.log.warning("Unbekannte Zeile vom Dashboard verworfen: %s", name)
+            return
+        if not self.controls:
+            self.log.warning("Schaltwunsch verworfen: Dashboard ohne Token")
+            return
+        sensor = data.get("sensor")
+        enabled = data.get("enabled")
+        try:
+            await self.on_request(sensor, enabled, "dashboard")
+        except ValueError as error:
+            self.log.warning("Ungültiger Schaltwunsch vom Dashboard: %s", error)
+            return
+        self.requests += 1
+        self.log.info("Dashboard schaltet %s %s", sensor, "an" if enabled else "aus")
+
     def hello(self) -> dict[str, Any]:
         return {
             "type": "hello",
             "feed_version": FEED_VERSION,
             "node": self.node_id,
             "token": self.token,
+            "controls": self.controls,
             "sent_at": utc_now(),
         }
 

@@ -14,6 +14,20 @@
     <span id="recording" class="badge rec" hidden>● Aufnahme</span>
   </header>
   <main>
+    <section class="card" id="privacy">
+      <h2>Aufnahme</h2>
+      <div class="switch-row" id="switch-camera">
+        <span class="switch-name">Kamera</span>
+        <span class="badge off" data-role="status">unbekannt</span>
+        <button type="button" data-sensor="camera" hidden>Ausschalten</button>
+      </div>
+      <div class="switch-row" id="switch-microphone">
+        <span class="switch-name">Mikrofon</span>
+        <span class="badge off" data-role="status">unbekannt</span>
+        <button type="button" data-sensor="microphone" hidden>Ausschalten</button>
+      </div>
+      <p class="muted" id="privacy-info"></p>
+    </section>
     <section class="card" id="vision">
       <h2>Bild <span class="muted" id="vision-meta"></span></h2>
       <canvas id="pose" width="640" height="480" aria-label="Pose als Strichfigur"></canvas>
@@ -45,7 +59,7 @@
       <ul id="notices" class="list"></ul>
     </section>
   </main>
-  <footer class="muted">Nur Anzeige. Bilder und Ton verlassen die Geräte nicht; gezeigt werden nur strukturierte Sensordaten.</footer>
+  <footer class="muted">Schalten nur mit Token, sonst nur Anzeige. Bilder und Ton verlassen die Geräte nicht; gezeigt werden nur strukturierte Sensordaten.</footer>
   <script src="static/app.js"></script>
 </body>
 </html>

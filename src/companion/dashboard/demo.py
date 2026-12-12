@@ -57,9 +57,20 @@ def pose_points(t: float) -> list[dict[str, float]]:
     return [{"x": x + sway, "y": y, "z": 0.0, "visibility": 0.95} for x, y in points]
 
 
-def demo_lines(node: str = "demo-01", fps: float = 8.0) -> Iterator[tuple[float, dict]]:
+def demo_lines(
+    node: str = "demo-01", fps: float = 8.0, controls: bool = False
+) -> Iterator[tuple[float, dict]]:
     """Endlose Folge ``(wartezeit_s, zeile)``."""
-    yield 0.0, {"type": "hello", "node": node, "token": "", "feed_version": 1}
+    yield (
+        0.0,
+        {
+            "type": "hello",
+            "node": node,
+            "token": "",
+            "feed_version": 1,
+            "controls": controls,
+        },
+    )
     for sensor, kind, source in (
         (f"{node}/mic0", "microphone", f"{node}/microphone"),
         ("demo-02/camera", "camera", "demo-02"),
