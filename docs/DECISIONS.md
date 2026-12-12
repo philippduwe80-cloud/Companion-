@@ -20,7 +20,10 @@ im Browser.
 `httpx` (BSD-3) nur für Tests (`dev`). Startet der Server neu, beginnt das
 Dashboard leer (Transkripte nur im Speicher, nie gespeichert). Ohne Token
 können alle im WLAN Transkripte lesen (SECURITY.md).
-*Entschieden von:* Claude (2026-12-12, Vorschlag; Bestätigung Ronny offen).
+Ein lokaler Feed-Port (127.0.0.1) bleibt als spätere Erweiterung möglich
+(z. B. Dashboard auf dem Tower); das Dashboard liest dann von einem Socket.
+*Entschieden von:* Ronny (2026-12-12; stdin statt eigenem Port, Port im WLAN
+8000 nur lesend mit optionalem Token, Anzeige vorerst am Handy).
 
 ## 2026-12-12 – D13: Kalibrierung als Datei, Sensorschema unverändert
 Die Kamera wird mit einem gedruckten Schachbrett (9×6 Innenecken, 25 mm)
