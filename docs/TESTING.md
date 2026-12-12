@@ -91,8 +91,12 @@ Voraussetzung: Debian-proot mit `scripts/proot/setup-sensors.sh` (wie M1.1),
 IP Webcam läuft auf nord2-02, Server auf nord2-01 läuft.
 
 1. Nach `git pull` (in Termux) kurz in Debian prüfen:
-   `cd ~/Companion && . ~/.venvs/companion/bin/activate &&
-   python -m companion.perception --model runtime/models/pose_landmarker_lite.task`.
+
+   ```
+   cd ~/Companion && . ~/.venvs/companion/bin/activate
+   python -m companion.perception --model runtime/models/pose_landmarker_lite.task
+   ```
+
    Erwartung: JSON-Zeilen `sensor.state`, `vision.person`, bei Person im Bild
    `vision.pose`; Strg+C beendet mit `recording: false`.
 2. In Termux in `config/local.toml` ergänzen (Vorlage `config/nord2-02.toml`):

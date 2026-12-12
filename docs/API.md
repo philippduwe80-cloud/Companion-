@@ -229,8 +229,10 @@ prüft jedes Ereignis gegen das Schema; der Observer protokolliert
 `vision.person`/`vision.pose` nur auf DEBUG.
 
 Allein starten (in Debian, zum Prüfen):
-`python -m companion.perception --model runtime/models/pose_landmarker_lite.task
-[--source URL] [--max-pose-rate N]`.
+
+```
+python -m companion.perception --model runtime/models/pose_landmarker_lite.task [--source URL] [--max-pose-rate N]
+```
 
 ## 4. Kommandozeile
 
