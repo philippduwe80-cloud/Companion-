@@ -40,6 +40,9 @@ docs/          Dokumentation
 | `voice/service.py` | Audio-Dienst: Pegel, VAD, Transkript auf den Bus, Selbstheilung (M1.3) |
 | `voice/vad.py`, `voice/whisper.py`, `voice/levels.py` | Energie-VAD, whisper-server-Anbindung, Pegel |
 | `voice/sources.py` | Audioquellen: PulseAudio, Befehl, WAV, Mocks (M1.2) |
+| `perception/pose.py`, `perception/pipeline.py` | MediaPipe-Pose, Bild-Kette Quelle → Pose → Sensordaten (M1.4) |
+| `perception/runner.py` | Bild-Dienst als Prozess, JSON-Zeilen auf stdout (`python -m companion.perception`) |
+| `device/bridge.py` | `ProcessEventBridge`: startet Sensor-Prozess, leitet Zeilen per `send_event` weiter |
 | `perception/sources.py` | Bildquellen: Stream mit Neuverbindung, Datei, Foto, Mocks (M1.2) |
 | `bench/` | Messskripte M1.1 (`python -m companion.bench`), schwere Pakete erst bei Bedarf |
 | `modules/` | Beispielmodule `heartbeat`, `observer` |
@@ -64,7 +67,9 @@ auf dem Bus.
 **Worker-Knoten** (`companion worker`): `WorkerAgent` hält dauerhaft eine
 Verbindung zum Server, sendet Heartbeats mit Ressourcen, führt zugewiesene
 Aufgaben über registrierte Handler aus und kann Ereignisse senden
-(`send_event`).
+(`send_event`). Mit `[vision] enabled = true` startet er zusätzlich den
+Bild-Dienst als Teilprozess in Debian-proot (M1.4, API.md §3c, D12) und
+leitet dessen Sensordaten an den Server weiter.
 
 ### Fehlertoleranz
 

@@ -26,3 +26,16 @@ backup_count = 5
 # Konsolenausgabe. Der Termux:Boot-Start setzt COMPANION_LOG_STDOUT=false,
 # damit logs/boot.log nur Start-/Neustart-/Absturzmeldungen enthält.
 stdout = true
+
+[vision]
+# Bild-Dienst (M1.4): Worker startet die Pose-Erkennung in Debian-proot und
+# leitet die Ergebnisse an den Server weiter (docs/API.md §3c).
+enabled = false
+launcher = "proot-distro login debian --"
+python = "~/.venvs/companion/bin/python"
+source = "http://127.0.0.1:8080/video"
+model = "runtime/models/pose_landmarker_lite.task"
+width = 640
+# Höchstens n vision.pose je Sekunde an den Server; 0 = jedes Bild.
+max_pose_rate = 0.0
+presence_interval = 5.0

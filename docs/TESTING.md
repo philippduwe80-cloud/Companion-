@@ -85,6 +85,33 @@ Termux:API mit Mikrofon-Berechtigung, `sh scripts/termux/setup-audio.sh`.
 5. Strg+C: `recording: False`, whisper-server beendet (`pgrep whisper-server`
    leer).
 
+## Bild-Dienst (M1.4) auf nord2-02
+
+Voraussetzung: Debian-proot mit `scripts/proot/setup-sensors.sh` (wie M1.1),
+IP Webcam läuft auf nord2-02, Server auf nord2-01 läuft.
+
+1. Nach `git pull` (in Termux) kurz in Debian prüfen:
+   `cd ~/Companion && . ~/.venvs/companion/bin/activate &&
+   python -m companion.perception --model runtime/models/pose_landmarker_lite.task`.
+   Erwartung: JSON-Zeilen `sensor.state`, `vision.person`, bei Person im Bild
+   `vision.pose`; Strg+C beendet mit `recording: false`.
+2. In Termux in `config/local.toml` ergänzen (Vorlage `config/nord2-02.toml`):
+   `[vision]` mit `enabled = true`.
+3. Worker, falls über Termux:Boot gestartet, mit `sh scripts/stop.sh`
+   anhalten, dann im Vordergrund starten:
+   `PYTHONPATH=src python -m companion worker`.
+   Erwartung: `vision: starte proot-distro …`, `Bildquelle geöffnet`, nach
+   60 s `Pose: … fps` (ca. 7–8 fps wie in M1.1).
+4. Auf nord2-01 im Server-Log: `nord2-02 -> sensor.state … camera`. Personen
+   und Posen stehen nur auf DEBUG; zum Ansehen den Server mit
+   `COMPANION_LOG_LEVEL=DEBUG` starten: `vision.person count 1`, sobald
+   jemand im Bild ist, `count 0`, wenn niemand da ist.
+5. Ausfälle: IP Webcam beenden und nach ca. 30 s wieder starten → der
+   Bild-Dienst verbindet sich neu. Server auf nord2-01 anhalten → Worker meldet
+   „keine Verbindung zum Core, … verworfen“, nach Serverstart geht es weiter.
+6. Strg+C am Worker: `vision: beendet …`; danach in Termux und in Debian
+   `pgrep -af companion.perception` leer.
+
 ## Messungen M1.1 auf den Nord2
 
 Ziel: entscheiden, ob die Nord2 Pose-Erkennung und deutsche Transkription

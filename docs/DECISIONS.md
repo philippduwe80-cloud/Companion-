@@ -2,6 +2,20 @@
 
 Format: Datum – Entscheidung – Begründung – Folgen. Neue Einträge oben.
 
+## 2026-12-12 – D12: Bild-Dienst als Teilprozess des Termux-Workers
+Der Worker auf nord2-02 läuft weiter in Termux (Termux:Boot, Reconnect) und
+startet den Bild-Dienst `python -m companion.perception` per
+`proot-distro login debian --` als Teilprozess. Der Bild-Dienst schreibt
+Sensordaten als JSON-Zeilen auf stdout, der Worker leitet sie mit
+`send_event` an den Server weiter.
+*Begründung:* Ein Verbindungsweg zum Server und ein Startweg (Termux:Boot)
+für alle Worker; MediaPipe bleibt in Debian (D7), ohne zweiten Worker oder
+eigenes Netzprotokoll. Der Teilprozess ist allein startbar und testbar.
+*Folgen:* Neustart mit Backoff und Beenden der ganzen Prozessgruppe in
+`device/bridge.py`; ohne Serververbindung werden Bilddaten verworfen.
+Alternative (eigener Worker in Debian) bleibt möglich.
+*Entschieden von:* Vorschlag Claude; Bestätigung durch Ronny offen.
+
 ## 2026-12-11 – D11: Spracherkennung whisper.cpp small-q8_0 als lokaler Dienst
 Transkription (Deutsch) mit whisper.cpp, Modell `ggml-small-q8_0.bin`
 (int8-quantisiert), als `whisper-server` auf 127.0.0.1 mit 4 Threads; der

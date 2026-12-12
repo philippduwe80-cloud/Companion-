@@ -7,6 +7,7 @@ import contextlib
 import json
 import logging
 import os
+import shlex
 import signal
 from dataclasses import replace
 
@@ -14,6 +15,7 @@ from companion.config import CompanionConfig
 from companion.core.registry import WorkerRegistry
 from companion.core.runtime import CompanionCore
 from companion.core.tasks import TaskManager
+from companion.device.bridge import ProcessEventBridge
 from companion.device.server import WorkerServer
 from companion.device.worker import WorkerAgent
 from companion.modules.heartbeat import HeartbeatModule
@@ -144,7 +146,74 @@ def build_worker(config: CompanionConfig) -> WorkerAgent:
     )
 
 
+def vision_command(config: CompanionConfig) -> list[str]:
+    """Startbefehl des Bild-Dienstes (``python -m companion.perception``).
+
+    Mit Launcher (Debian-proot) läuft der Befehl dort über ``sh -c``, damit
+    ``~`` im Python-Pfad zum Home in Debian wird. Das Modell wird als
+    absoluter Pfad übergeben; der Checkout ist in Debian unter demselben Pfad
+    sichtbar (ein Checkout, D7).
+    """
+    vision = config.vision
+    args = [
+        "-m",
+        "companion.perception",
+        "--watch-stdin",
+        "--source",
+        vision.source,
+        "--model",
+        str(config.resolve(vision.model)),
+        "--sensor",
+        f"{config.node.id}/camera",
+        "--width",
+        str(vision.width),
+        "--num-poses",
+        str(vision.num_poses),
+        "--max-pose-rate",
+        str(vision.max_pose_rate),
+        "--presence-interval",
+        str(vision.presence_interval),
+    ]
+    launcher = shlex.split(vision.launcher)
+    if not launcher:
+        return [os.path.expanduser(vision.python), *args]
+    python = vision.python
+    if python.startswith("~/"):
+        python = "~/" + shlex.quote(python[2:])
+    else:
+        python = shlex.quote(python)
+    return [*launcher, "sh", "-c", f"exec {python} {shlex.join(args)}"]
+
+
+def build_vision_bridge(config: CompanionConfig, agent: WorkerAgent):
+    vision = config.vision
+    command = vision_command(config)
+    log.info("Bild-Dienst aktiv: Quelle %s, Modell %s", vision.source, vision.model)
+    return ProcessEventBridge(
+        "vision",
+        command,
+        agent.send_event,
+        min_delay=vision.restart_min_delay,
+        max_delay=vision.restart_max_delay,
+    )
+
+
 async def run_worker(config: CompanionConfig) -> None:
     agent = build_worker(config)
-    _install_signal_handlers(agent.stop)
-    await agent.run()
+    bridge = build_vision_bridge(config, agent) if config.vision.enabled else None
+
+    def stop() -> None:
+        agent.stop()
+        if bridge is not None:
+            bridge.stop()
+
+    _install_signal_handlers(stop)
+    if bridge is None:
+        await agent.run()
+        return
+    jobs = [asyncio.create_task(agent.run()), asyncio.create_task(bridge.run())]
+    try:
+        await asyncio.gather(*jobs)
+    finally:
+        stop()
+        await asyncio.gather(*jobs, return_exceptions=True)

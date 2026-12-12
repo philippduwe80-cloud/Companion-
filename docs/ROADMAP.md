@@ -37,8 +37,8 @@ Entscheidungen D7–D11.
 | M1.0 | Entscheidungen D7–D10, Sensorschema, Messskripte, Einrichtungsskripte | erledigt |
 | M1.1 | Messung auf den Nord2: Pose-Bildrate, Transkriptionszeit, Mikrofon, Temperatur (docs/TESTING.md) | erledigt (2026-12-11, docs/reports/M1.1-messungen.md, D11) |
 | M1.2 | Quellen-Schnittstelle: Mock, Kamera-Stream, PulseAudio-Mikrofon | erledigt (2026-12-11, API.md §3a) |
-| M1.3 | Audio-Kette: Pegel, Sprachaktivität, Segmentierung, Transkription | umgesetzt, Prüfung auf nord2-01 offen (TESTING.md) |
-| M1.4 | Bild-Kette 2D: Person, Pose, relative 3D-Haltung | offen |
+| M1.3 | Audio-Kette: Pegel, Sprachaktivität, Segmentierung, Transkription | erledigt (geprüft auf nord2-01, 2026-12-12) |
+| M1.4 | Bild-Kette 2D: Person, Pose, relative 3D-Haltung | umgesetzt, Prüfung auf nord2-02 offen (TESTING.md) |
 | M1.5 | Kalibrierung (Intrinsik), Pixel → Sehstrahl | offen |
 | M1.6 | Dashboard (FastAPI, D10) | offen |
 | M1.7 | Datenschutz-Schalter Kamera/Mikrofon, Aufnahmeanzeige | offen |
