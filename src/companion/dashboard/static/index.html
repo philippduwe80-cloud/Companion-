@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Companion – Dashboard</title>
+  <link rel="stylesheet" href="static/style.css">
+</head>
+<body>
+  <header>
+    <h1>Companion</h1>
+    <span id="node" class="muted"></span>
+    <span id="feed" class="badge off">keine Verbindung</span>
+    <span id="recording" class="badge rec" hidden>● Aufnahme</span>
+  </header>
+  <main>
+    <section class="card" id="vision">
+      <h2>Bild <span class="muted" id="vision-meta"></span></h2>
+      <canvas id="pose" width="640" height="480" aria-label="Pose als Strichfigur"></canvas>
+      <p class="muted" id="pose-info">Keine Pose.</p>
+    </section>
+    <section class="card" id="audio">
+      <h2>Ton <span class="muted" id="audio-meta"></span></h2>
+      <div class="meter" aria-label="Pegel">
+        <div class="meter-rms" id="rms"></div>
+        <div class="meter-peak" id="peak"></div>
+      </div>
+      <p><span id="vad" class="badge off">Stille</span> <span class="muted" id="level-text"></span></p>
+      <h3>Letzte Transkripte</h3>
+      <ol id="transcripts" class="list"></ol>
+    </section>
+    <section class="card" id="nodes">
+      <h2>Knoten</h2>
+      <table>
+        <thead><tr><th>Knoten</th><th>Status</th><th>Zuletzt</th><th>RAM frei</th></tr></thead>
+        <tbody id="workers"></tbody>
+      </table>
+      <h3>Module (Server)</h3>
+      <ul id="modules" class="list"></ul>
+      <h3>Sensoren</h3>
+      <ul id="sensors" class="list"></ul>
+    </section>
+    <section class="card" id="log">
+      <h2>Letzte Meldungen</h2>
+      <ul id="notices" class="list"></ul>
+    </section>
+  </main>
+  <footer class="muted">Nur Anzeige. Bilder und Ton verlassen die Geräte nicht; gezeigt werden nur strukturierte Sensordaten.</footer>
+  <script src="static/app.js"></script>
+</body>
+</html>

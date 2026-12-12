@@ -15,6 +15,8 @@ WARNING nachgereicht (z. B. ein Traceback).
   Kindprozesse), erst mit SIGTERM, nach ``stop_timeout`` mit SIGKILL. stdin
   bleibt offen, damit der Prozess ein hartes Ende des Workers bemerkt
   (``--watch-stdin``).
+- Optional schreibt ``feed`` in stdin (umgekehrte Richtung, z. B. Zustand an
+  das Dashboard, M1.6). Bricht ``feed`` ab, wird der Prozess neu gestartet.
 """
 
 from __future__ import annotations
@@ -32,6 +34,8 @@ from typing import Any
 log = logging.getLogger(__name__)
 
 Send = Callable[[str, dict[str, Any]], Awaitable[None]]
+# Schreibt fortlaufend in stdin des Prozesses (z. B. Dashboard, M1.6).
+Feed = Callable[[asyncio.StreamWriter], Awaitable[None]]
 
 MAX_LINE_BYTES = 1_000_000
 TAIL_LINES = 20
@@ -51,6 +55,7 @@ class ProcessEventBridge:
         stable_after: float = 60.0,
         stop_timeout: float = 5.0,
         env: dict[str, str] | None = None,
+        feed: Feed | None = None,
     ):
         if not command:
             raise ValueError("Befehl darf nicht leer sein.")
@@ -62,6 +67,7 @@ class ProcessEventBridge:
         self.stable_after = stable_after
         self.stop_timeout = stop_timeout
         self.env = env
+        self.feed = feed
         self.stop_event = asyncio.Event()
         self.process: asyncio.subprocess.Process | None = None
         self.starts = 0
@@ -124,6 +130,9 @@ class ProcessEventBridge:
             asyncio.create_task(self._read_stdout(process.stdout)),
             asyncio.create_task(self._read_stderr(process.stderr)),
         ]
+        feeder = None
+        if self.feed is not None:
+            feeder = asyncio.create_task(self._run_feed(process.stdin))
         waiter = asyncio.create_task(process.wait())
         stopper = asyncio.create_task(self.stop_event.wait())
         try:
@@ -134,10 +143,14 @@ class ProcessEventBridge:
             with contextlib.suppress(TimeoutError):
                 await asyncio.wait_for(asyncio.gather(*readers), 2.0)
         finally:
+            if feeder is not None:
+                feeder.cancel()
             stopper.cancel()
             for task in readers:
                 task.cancel()
             await asyncio.gather(*readers, stopper, return_exceptions=True)
+            if feeder is not None:
+                await asyncio.gather(feeder, return_exceptions=True)
             if process.returncode is None:
                 await self._terminate(process)
             await asyncio.gather(waiter, return_exceptions=True)
@@ -168,6 +181,17 @@ class ProcessEventBridge:
         except (ProcessLookupError, PermissionError):
             with contextlib.suppress(ProcessLookupError):
                 process.send_signal(sig)
+
+    async def _run_feed(self, stdin: asyncio.StreamWriter) -> None:
+        """Speist stdin; endet der Prozess, endet auch das Schreiben."""
+        try:
+            await self.feed(stdin)
+        except (BrokenPipeError, ConnectionResetError):
+            log.debug("%s: stdin geschlossen", self.name)
+        except Exception:
+            log.exception("%s: Fehler beim Schreiben nach stdin", self.name)
+            if self.process is not None:
+                await self._terminate(self.process)
 
     # -- Ausgaben ------------------------------------------------------------
 

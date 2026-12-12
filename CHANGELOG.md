@@ -4,6 +4,19 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
 ## [Unveröffentlicht]
 
+### M1.6 abgeschlossen (2026-12-13)
+- Dashboard auf nord2-01 geprüft (TESTING.md Schritte 1–6), D14 bestätigt.
+
+### Hinzugefügt (M1.6)
+- Browser-Dashboard (`python -m companion.dashboard`, FastAPI, Extra
+  `dashboard`): Knoten, Module, Sensoren mit Aufnahmeanzeige, Pegel,
+  Sprachaktivität, Transkripte, Personenzahl, Pose als Strichfigur; Live
+  per Server-Sent Events, optionales Token, Demo-Modus.
+- Modul `dashboard` im Server startet es in Debian-proot und speist es über
+  stdin (`[dashboard]` in der Konfiguration, D14);
+  `ProcessEventBridge` kann dafür in stdin schreiben (`feed`).
+- `scripts/proot/setup-dashboard.sh`.
+
 ### M1.5 abgeschlossen (2026-12-12)
 - nord2-02 kalibriert, Abstandsprüfung erfolgreich (TESTING.md).
 
