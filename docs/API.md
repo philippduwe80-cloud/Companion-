@@ -200,6 +200,38 @@ whisper-server ab, beendet sich das Modul mit Fehler und der Core startet es
 mit Backoff neu. Der Observer protokolliert `audio.level` nur auf DEBUG;
 Transkripte stehen im Log (INFO).
 
+## 3c. Bild-Dienst (M1.4)
+
+Läuft auf dem Worker mit Kamera (nord2-02), wenn dort `[vision] enabled = true`
+(Vorlage `config/nord2-02.toml`). Der Worker in Termux startet
+`python -m companion.perception` über den `launcher` (Standard
+`proot-distro login debian --`) in Debian-proot, wo MediaPipe installiert ist
+(D7), und leitet dessen Ausgabe an den Server weiter
+(`companion.device.bridge.ProcessEventBridge`, D12).
+
+Prozessschnittstelle: je Zeile auf stdout ein JSON-Objekt
+`{"name": "<ereignis>", "data": {…}}` mit Sensordaten nach Schema v1;
+Meldungen auf stderr (`LEVEL companion…: Text`). Mit `--watch-stdin` endet der
+Prozess, sobald stdin geschlossen wird (Worker weg). Exit-Codes: 0 beendet
+auf Anforderung, 3 Bildquelle fehlt oder endet, 4 MediaPipe/Modell fehlt.
+
+| Ereignis | Wann | Inhalt |
+|---|---|---|
+| `sensor.state` | Start und Ende | `sensor_type=camera`, `recording` |
+| `vision.person` | Änderung der Personenzahl, sonst alle `presence_interval` s | `count` |
+| `vision.pose` | je Bild mit Person, höchstens `max_pose_rate`/s (0 = jedes Bild) | 33 Punkte (Bild und relativ 3D) |
+
+Sensorname `<knoten>/camera`. Die Brücke verwirft Ereignisse ohne
+Verbindung zum Server (kein Puffer), startet den Prozess bei Ende mit
+2–60 s Backoff neu und beendet beim Stopp die ganze Prozessgruppe
+(SIGTERM, nach 5 s SIGKILL). Bilder bleiben im Speicher (§8). Der Server
+prüft jedes Ereignis gegen das Schema; der Observer protokolliert
+`vision.person`/`vision.pose` nur auf DEBUG.
+
+Allein starten (in Debian, zum Prüfen):
+`python -m companion.perception --model runtime/models/pose_landmarker_lite.task
+[--source URL] [--max-pose-rate N]`.
+
 ## 4. Kommandozeile
 
 ```
