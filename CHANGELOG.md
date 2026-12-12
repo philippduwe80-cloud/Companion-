@@ -4,6 +4,9 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
 ## [Unveröffentlicht]
 
+### M1.5 abgeschlossen (2026-12-12)
+- nord2-02 kalibriert, Abstandsprüfung erfolgreich (TESTING.md).
+
 ### Hinzugefügt (M1.5)
 - Kameramodell `perception/camera_model.py` (Pixel → Sehstrahl, Tiefe →
   Raumpunkt, Verzerrung wie OpenCV, nur Standardbibliothek).
