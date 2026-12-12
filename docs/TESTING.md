@@ -23,6 +23,9 @@ ruff check . && ruff format --check .
 
 Ohne Installation: `PYTHONPATH=src python -m pytest`.
 
+Die FastAPI-Tests des Dashboards laufen nur mit `pip install -e ".[dev,dashboard]"`
+(CI, Debian), sonst werden sie übersprungen.
+
 ## Aufbau
 
 | Datei | Prüft |
@@ -137,6 +140,40 @@ IP Webcam läuft auf nord2-02, Server auf nord2-01 läuft.
 4. Prüfen: gleicher Befehl mit `--verify`. Brett in 1 m und 2 m Abstand
    halten (Maßband, gemessen bis zur Brettmitte): Anzeige höchstens etwa
    3 % daneben.
+
+## Dashboard (M1.6) auf nord2-01
+
+Voraussetzung: Debian-proot auf nord2-01, Server läuft in Termux.
+
+1. Nach `git pull` (Termux) einmalig in Debian einrichten, **als root**,
+   weil der Server Debian standardmäßig als root startet
+   (`[dashboard] launcher`): in Termux `proot-distro login debian`, dann
+   `sh /data/data/com.termux/files/home/Companion/scripts/proot/setup-dashboard.sh`.
+   Erwartung am Ende: `FastAPI … | uvicorn …`. (Wer lieber den Benutzer
+   `cluster` nutzt: Skript als `cluster` ausführen und
+   `launcher = "proot-distro login debian --user cluster --"` setzen.)
+2. Probe ohne Server, in Debian: `~/.venvs/companion/bin/python -m
+   companion.dashboard --demo --host 0.0.0.0`. Im Browser (PC oder Handy im
+   WLAN) `http://<ip-von-nord2-01>:8000/` öffnen. Erwartung: winkende
+   Strichfigur, Pegel, alle 10 s ein Transkript, Abzeichen „● Aufnahme“.
+   Strg+C beendet.
+3. In Termux in `config/local.toml` ergänzen (Vorlage `config/nord2-01.toml`):
+   `[dashboard]` mit `enabled = true`, optional `token = "…"`.
+4. Server, falls über Termux:Boot gestartet, mit `sh scripts/stop.sh`
+   anhalten, dann im Vordergrund: `PYTHONPATH=src python -m companion server`.
+   Erwartung im Log: `Dashboard aktiv: http://0.0.0.0:8000/`, kurz danach
+   `dashboard| companion.dashboard: Dashboard auf … (Feed vom Server, …)`.
+5. Browser: `http://<ip-von-nord2-01>:8000/` (mit Token
+   `…/?token=<token>`; ohne bzw. falsches Token: 401). Erwartung:
+   „verbunden“, Knoten nord2-01 und nord2-02 online, Module mit Status.
+   Sprechen → Pegel steigt, „Sprache“, danach das Transkript in der Liste.
+   Person vor nord2-02 → Personenzahl 1, Strichfigur folgt der Bewegung,
+   ca. 7–8 Posen/s; niemand im Bild → Figur verschwindet.
+6. Ausfälle: Worker auf nord2-02 anhalten → nord2-02 nach ca. 15 s
+   „disconnected“, Meldung `worker.disconnected`; Server mit Strg+C beenden
+   → Seite zeigt „Dashboard nicht erreichbar“; in Termux und Debian ist
+   `pgrep -af companion.dashboard` leer. Nach Serverstart verbindet sich die
+   Seite von selbst wieder.
 
 ## Messungen M1.1 auf den Nord2
 

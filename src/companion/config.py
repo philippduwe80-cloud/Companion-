@@ -115,6 +115,27 @@ class VisionConfig:
 
 
 @dataclass(frozen=True)
+class DashboardConfig:
+    """Dashboard (M1.6, D10/D14): FastAPI in Debian-proot, gestartet vom Server."""
+
+    enabled: bool = False
+    # Adresse im WLAN; 127.0.0.1 = nur auf dem Gerät selbst.
+    host: str = "0.0.0.0"
+    port: int = 8000
+    # Zugangstoken (leer = ohne). Besser per COMPANION_DASHBOARD_TOKEN setzen.
+    token: str = ""
+    # Vorsatz und Python wie beim Bild-Dienst ([vision]).
+    launcher: str = "proot-distro login debian --"
+    python: str = "~/.venvs/companion/bin/python"
+    # Anzahl gezeigter Transkripte.
+    transcripts: int = 20
+    # Knoten- und Modulstatus alle n Sekunden an das Dashboard.
+    snapshot_interval: float = 2.0
+    restart_min_delay: float = 2.0
+    restart_max_delay: float = 60.0
+
+
+@dataclass(frozen=True)
 class CompanionConfig:
     node: NodeConfig = field(default_factory=NodeConfig)
     server: ServerConfig = field(default_factory=ServerConfig)
@@ -122,6 +143,7 @@ class CompanionConfig:
     logging: LoggingConfig = field(default_factory=LoggingConfig)
     voice: VoiceConfig = field(default_factory=VoiceConfig)
     vision: VisionConfig = field(default_factory=VisionConfig)
+    dashboard: DashboardConfig = field(default_factory=DashboardConfig)
     base_dir: Path = PROJECT_ROOT
     source: Path | None = None
 
@@ -140,6 +162,7 @@ ENV_OVERRIDES: dict[str, tuple[str, str]] = {
     "COMPANION_SERVER_HOST": ("worker", "server_host"),
     "COMPANION_LOG_LEVEL": ("logging", "level"),
     "COMPANION_LOG_STDOUT": ("logging", "stdout"),
+    "COMPANION_DASHBOARD_TOKEN": ("dashboard", "token"),
 }
 
 _SECTIONS = {
@@ -149,6 +172,7 @@ _SECTIONS = {
     "logging": LoggingConfig,
     "voice": VoiceConfig,
     "vision": VisionConfig,
+    "dashboard": DashboardConfig,
 }
 
 
@@ -267,6 +291,17 @@ def _validate(config: CompanionConfig) -> None:
         )
     if vision.enabled and not (vision.python.strip() and vision.source.strip()):
         raise ConfigError("[vision] python und source dürfen nicht leer sein")
+    dashboard = config.dashboard
+    if not 0 < dashboard.port <= 65535 or not dashboard.host.strip():
+        raise ConfigError("[dashboard] host und gültiger port erwartet")
+    if dashboard.transcripts < 1 or dashboard.snapshot_interval <= 0:
+        raise ConfigError("[dashboard] transcripts >= 1, snapshot_interval > 0")
+    if not 0 < dashboard.restart_min_delay <= dashboard.restart_max_delay:
+        raise ConfigError(
+            "[dashboard] 0 < restart_min_delay <= restart_max_delay verletzt"
+        )
+    if dashboard.enabled and not dashboard.python.strip():
+        raise ConfigError("[dashboard] python darf nicht leer sein")
     if not (config.logging.to_file or config.logging.stdout):
         raise ConfigError("[logging] to_file und stdout sind beide aus: kein Log")
 

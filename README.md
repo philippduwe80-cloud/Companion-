@@ -4,9 +4,10 @@ Modularer, lokaler (Local First), proaktiver Assistent mit mehreren vernetzten
 Geräten. Die vollständige Projektbeschreibung steht in [CLAUDE.md](CLAUDE.md),
 der Fahrplan in [docs/ROADMAP.md](docs/ROADMAP.md).
 
-**Stand:** M0 (Umgebung) fertig; M1 (Sensorik) begonnen: Sensorschema,
-Messskripte für die Handys (`python -m companion.bench`, Anleitung in
-[docs/TESTING.md](docs/TESTING.md)). Noch keine laufende Sensorik.
+**Stand:** M0 (Umgebung) fertig; M1a (Sensorik ohne Tiefe) bis M1.6:
+Audio-Dienst (Pegel, Sprachaktivität, Transkription) auf nord2-01,
+Bild-Dienst (Pose) auf nord2-02, Kalibrierung, Browser-Dashboard
+(Anleitungen in [docs/TESTING.md](docs/TESTING.md)).
 
 ## Überblick
 
@@ -92,7 +93,11 @@ laufen in Debian-proot mit den Extras `perception` und `voice` (D7):
 sh <termux-checkout>/scripts/proot/setup-sensors.sh   # in Debian; nutzt den Termux-Checkout mit
 sh scripts/termux/setup-audio.sh           # Mikrofon in Termux
 sh scripts/termux/build-whisper-cpp.sh     # whisper.cpp in Termux
+sh <termux-checkout>/scripts/proot/setup-dashboard.sh # Dashboard (FastAPI) in Debian, nord2-01
 ```
+
+Dashboard ohne Geräte ausprobieren (mit Extra `dashboard`):
+`python -m companion.dashboard --demo`, dann http://127.0.0.1:8000/.
 
 ## Docker (Tower/Entwicklung)
 
@@ -106,7 +111,7 @@ TOML-Dateien in `config/`. Reihenfolge: `--config` → `COMPANION_CONFIG` →
 `config/local.toml`. Umgebungsvariablen überschreiben Dateiwerte
 (`COMPANION_NODE_ID`, `COMPANION_ROLE`, `COMPANION_SERVER_HOST`,
 `COMPANION_SERVER_PORT`, `COMPANION_SERVER_BIND`, `COMPANION_LOG_LEVEL`,
-`COMPANION_LOG_STDOUT`, `COMPANION_HOME`).
+`COMPANION_LOG_STDOUT`, `COMPANION_DASHBOARD_TOKEN`, `COMPANION_HOME`).
 
 ## Dokumentation
 

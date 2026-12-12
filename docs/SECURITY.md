@@ -20,5 +20,10 @@ Grundsätze aus CLAUDE.md §8 und ihr Stand in M0.
   Aktoren (M6) nötig: gemeinsamer Schlüssel oder TLS mit Client-Zertifikaten.
 - Der Server lauscht standardmäßig auf allen Schnittstellen (`0.0.0.0`);
   mit `[server] host` bzw. `COMPANION_SERVER_BIND` einschränkbar.
+- Das Dashboard (M1.6) lauscht standardmäßig auf `0.0.0.0:8000` ohne
+  Verschlüsselung. Ohne `[dashboard] token` kann jeder im WLAN Transkripte
+  und Knotenstatus lesen; mit Token nur, wer es kennt (über HTTP im Klartext
+  übertragen). Es kann nichts schalten. Nur auf dem Gerät: `host = "127.0.0.1"`.
+  Transkripte liegen nur im Speicher und sind nach einem Neustart weg.
 - Logs können Gerätenamen und IP-Adressen enthalten; sie rotieren
   (5 × 1 MB je Knoten) und bleiben lokal.

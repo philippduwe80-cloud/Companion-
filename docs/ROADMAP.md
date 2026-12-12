@@ -40,7 +40,7 @@ Entscheidungen D7–D13.
 | M1.3 | Audio-Kette: Pegel, Sprachaktivität, Segmentierung, Transkription | erledigt (geprüft auf nord2-01, 2026-12-12) |
 | M1.4 | Bild-Kette 2D: Person, Pose, relative 3D-Haltung | erledigt (2026-12-12, Schritte 1–4 auf nord2-02 geprüft; Ausfalltests 5–6 offen) |
 | M1.5 | Kalibrierung (Intrinsik), Pixel → Sehstrahl | erledigt (2026-12-12, auf nord2-02 kalibriert und mit `--verify` geprüft, D13) |
-| M1.6 | Dashboard (FastAPI, D10) | offen |
+| M1.6 | Dashboard (FastAPI, D10, D14) | umgesetzt, Prüfung auf nord2-01 offen (TESTING.md) |
 | M1.7 | Datenschutz-Schalter Kamera/Mikrofon, Aufnahmeanzeige | offen |
 | M1.8 | Abnahme M1a, Bericht | offen |
 | M1b | Tower (Ubuntu 24.04, ROS 2), RGB-D, Tiefe, Punktwolke, 3D-Position, Mikrofonarray | offen, Kamera noch nicht gewählt |

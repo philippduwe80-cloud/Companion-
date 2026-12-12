@@ -35,3 +35,16 @@ threads = 4
 language = "de"
 # Nur Nullen so viele Sekunden → Mikrofonquelle neu laden (0 = aus).
 silence_recover_s = 5.0
+
+# Dashboard (M1.6, docs/API.md §3e). Läuft in Debian-proot, der Server startet
+# und speist es. Einrichtung: scripts/proot/setup-dashboard.sh (in Debian).
+# Aufruf im Browser: http://<ip-von-nord2-01>:8000/  (mit Token: /?token=…)
+[dashboard]
+enabled = false
+host = "0.0.0.0"
+port = 8000
+# Zugangstoken; leer = ohne. Nur in config/local.toml eintragen (nicht im Git)
+# oder per Umgebung COMPANION_DASHBOARD_TOKEN.
+token = ""
+launcher = "proot-distro login debian --"
+python = "~/.venvs/companion/bin/python"

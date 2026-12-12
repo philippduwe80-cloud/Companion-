@@ -54,6 +54,17 @@ class ServerNode:
         self.core.register(HeartbeatModule(self.core.bus))
         if config.voice.enabled:
             self.core.register(build_voice_module(config, self.core.bus))
+        if config.dashboard.enabled:
+            self.core.register(build_dashboard_module(self))
+
+    def snapshot(self) -> dict:
+        """Knoten- und Modulstatus für das Dashboard (M1.6)."""
+        return {
+            "node": self.config.node.id,
+            "workers": self.registry.snapshot(),
+            "modules": self.core.status_snapshot(),
+            "bus_dropped": self.core.bus.dropped,
+        }
 
     def stop(self) -> None:
         self.core.stop_event.set()
@@ -123,6 +134,32 @@ def build_voice_module(config: CompanionConfig, bus):
     )
     log.info("Audio-Dienst aktiv: Quelle %s, Modell %s", voice.source, voice.model)
     return VoiceModule(bus, voice, config.node.id)
+
+
+def build_dashboard_module(node: ServerNode):
+    """Dashboard-Prozess (M1.6) in Debian-proot, gespeist vom Server."""
+    from companion.dashboard.feed import DashboardModule, dashboard_command
+
+    dash = node.config.dashboard
+    command = dashboard_command(
+        dash.launcher, dash.python, dash.host, dash.port, dash.transcripts
+    )
+    log.info(
+        "Dashboard aktiv: http://%s:%d/ (Token %s)",
+        dash.host,
+        dash.port,
+        "an" if dash.token else "aus",
+    )
+    return DashboardModule(
+        node.core.bus,
+        command,
+        node.snapshot,
+        node.config.node.id,
+        token=dash.token,
+        snapshot_interval=dash.snapshot_interval,
+        min_delay=dash.restart_min_delay,
+        max_delay=dash.restart_max_delay,
+    )
 
 
 async def run_server(config: CompanionConfig, console: bool = False) -> None:

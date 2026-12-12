@@ -2,6 +2,26 @@
 
 Format: Datum – Entscheidung – Begründung – Folgen. Neue Einträge oben.
 
+## 2026-12-12 – D14: Dashboard als Teilprozess des Servers, Daten über stdin
+Das Dashboard (`python -m companion.dashboard`, FastAPI/uvicorn) läuft in
+Debian-proot auf nord2-01. Der Server in Termux startet es als Teilprozess
+(Modul `dashboard`, wie der Bild-Dienst in D12) und schreibt eine
+Momentaufnahme (Knoten, Module) alle 2 s sowie jedes Bus-Ereignis als
+JSON-Zeile in dessen stdin. Der Browser bekommt den Zustand per
+Server-Sent Events. Standard: Port 8000 im WLAN, nur Anzeige, optionales
+Token (`[dashboard] token`).
+*Begründung:* FastAPI läuft nicht in Termux (D7, D10). Über stdin braucht
+es weder einen zweiten Port noch eine Änderung des Worker-Protokolls; Start,
+Neustart und Ende hängen am Server (Termux:Boot, `scripts/stop.sh`). SSE
+braucht keine weiteren Pakete (keine WebSockets) und keinen Build-Schritt
+im Browser.
+*Folgen:* Neue Abhängigkeiten nur im Extra `dashboard`: `fastapi`
+(MIT), `uvicorn` (BSD-3) mit `starlette` (BSD-3) und `pydantic` (MIT);
+`httpx` (BSD-3) nur für Tests (`dev`). Startet der Server neu, beginnt das
+Dashboard leer (Transkripte nur im Speicher, nie gespeichert). Ohne Token
+können alle im WLAN Transkripte lesen (SECURITY.md).
+*Entschieden von:* Claude (2026-12-12, Vorschlag; Bestätigung Ronny offen).
+
 ## 2026-12-12 – D13: Kalibrierung als Datei, Sensorschema unverändert
 Die Kamera wird mit einem gedruckten Schachbrett (9×6 Innenecken, 25 mm)
 in der Betriebsauflösung von IP Webcam (640×480) kalibriert; das Ergebnis

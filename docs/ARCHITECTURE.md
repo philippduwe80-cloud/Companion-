@@ -1,6 +1,6 @@
 # Architektur
 
-Stand: M1.2. Ziel-Architektur siehe CLAUDE.md §5; dieses Dokument beschreibt,
+Stand: M1.6. Ziel-Architektur siehe CLAUDE.md §5; dieses Dokument beschreibt,
 was umgesetzt ist, und wie neue Module andocken.
 
 ## Verzeichnisse
@@ -46,6 +46,9 @@ docs/          Dokumentation
 | `perception/board.py`, `perception/calibrate.py` | Schachbrett-Vorlage, Kalibrierung mit OpenCV (M1.5) |
 | `device/bridge.py` | `ProcessEventBridge`: startet Sensor-Prozess, leitet Zeilen per `send_event` weiter |
 | `perception/sources.py` | Bildquellen: Stream mit Neuverbindung, Datei, Foto, Mocks (M1.2) |
+| `dashboard/feed.py` | `DashboardModule` im Server: startet das Dashboard in Debian-proot und schreibt Zustand und Ereignisse in dessen stdin (M1.6, D14) |
+| `dashboard/state.py` | Zustand des Dashboards aus den Feed-Zeilen (Standardbibliothek) |
+| `dashboard/app.py`, `dashboard/runner.py`, `dashboard/static/` | FastAPI-Anwendung, Prozess `python -m companion.dashboard`, Browserseite (Extra `dashboard`) |
 | `bench/` | Messskripte M1.1 (`python -m companion.bench`), schwere Pakete erst bei Bedarf |
 | `modules/` | Beispielmodule `heartbeat`, `observer` |
 
@@ -64,7 +67,9 @@ Worker-Ereignisse und Verbindungsänderungen landen als `Event` auf dem Bus;
 Module abonnieren sie dort. Mit `[voice] enabled = true` läuft dort auch der
 Audio-Dienst `VoiceModule` (M1.3, API.md §3b): Aufnahme und Transkription in
 eigenen Threads, whisper-server als Kindprozess, Ergebnisse als Sensordaten
-auf dem Bus.
+auf dem Bus. Mit `[dashboard] enabled = true` startet das Modul
+`dashboard` das Browser-Dashboard als Teilprozess in Debian-proot und
+speist es über stdin (M1.6, API.md §3e, D14).
 
 **Worker-Knoten** (`companion worker`): `WorkerAgent` hält dauerhaft eine
 Verbindung zum Server, sendet Heartbeats mit Ressourcen, führt zugewiesene
@@ -106,5 +111,5 @@ eigene Tests in `tests/`.
 
 ## Noch nicht umgesetzt (bewusst)
 
-ROS 2, FastAPI/Dashboard, Datenbanken, Prometheus/Grafana – siehe
+ROS 2, Verwaltung per FastAPI (nur Anzeige bisher), Datenbanken, Prometheus/Grafana – siehe
 docs/DECISIONS.md und docs/ROADMAP.md.

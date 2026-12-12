@@ -263,6 +263,61 @@ python -m companion.perception.calibrate --sensor nord2-02/camera --square-mm 25
 gespeichert, 1 zu wenige Ansichten oder Fehler, 2 Quelle/Datei fehlt.
 `--verify` meldet einmal pro Sekunde den Abstand Kamera → Brettmitte.
 
+## 3e. Dashboard (M1.6)
+
+Browser-Seite mit Knotenstatus, Modulen, Sensoren (Aufnahmeanzeige), Pegel,
+Sprachaktivität, letzten Transkripten, Personenzahl und Pose als
+Strichfigur. Nur Anzeige, keine Schalter (die folgen mit M1.7). Es gibt
+kein Kamerabild und keinen Ton: auf dem Bus liegen nur strukturierte
+Sensordaten (D8).
+
+**Aufbau (D14):** `DashboardModule` (`companion.dashboard.feed`, nur
+Standardbibliothek) läuft im Server-Knoten, wenn `[dashboard] enabled =
+true`. Es startet `python -m companion.dashboard --stdin-feed` per
+`[dashboard] launcher` in Debian-proot (wie der Bild-Dienst, D12), startet
+es mit Backoff neu und schreibt JSON-Zeilen in dessen stdin:
+
+| `type` | Wann | Inhalt |
+|---|---|---|
+| `hello` | einmal je Start, erste Zeile | `feed_version` (1), `node`, `token`, `sent_at` |
+| `snapshot` | alle `snapshot_interval` s (2 s) | `node`, `workers` (wie Konsole `workers`), `modules` (Status je Modul), `bus_dropped` |
+| `event` | jedes Bus-Ereignis | `name`, `source`, `created_at`, `confidence`, `payload` (bei `vision.pose` ohne `world_landmarks`) |
+
+Endet stdin (Server beendet), endet das Dashboard. Das Token reist über
+stdin, nicht über die Kommandozeile.
+
+**HTTP** (FastAPI/uvicorn, `[dashboard] host`/`port`, Standard
+`0.0.0.0:8000`):
+
+| Pfad | Inhalt |
+|---|---|
+| `GET /` | Seite (`dashboard/static/`), ohne Build-Schritt und ohne Fremdskripte |
+| `GET /api/state` | Zustand als JSON (Aufbau wie unten) |
+| `GET /api/stream` | Zustand als Server-Sent Events (`data: {…}`), bei Änderung höchstens alle 0,2 s, sonst einmal je Sekunde |
+| `GET /healthz` | `{"ok": true, "feed_connected": …}`, ohne Token |
+
+Mit Token (`[dashboard] token` bzw. `COMPANION_DASHBOARD_TOKEN`) braucht
+jede andere Anfrage `?token=…` oder das Cookie `companion_token`, das beim
+ersten Aufruf mit richtigem Token gesetzt wird; sonst 401. Ohne Token ist
+die Seite für alle im WLAN lesbar.
+
+Zustand (`/api/state`): `feed` (`connected`, `node`, `age_s`, `lines`,
+`invalid`), `server` (letzte Momentaufnahme + `age_s`), `sensors` (je
+Sensor `sensor_type`, `enabled`, `recording`), `audio` (`level`, `vad`,
+`transcripts`), `vision` (`persons`, `pose` mit `landmarks` als
+`[x, y, visibility]`, `pose_rate` je Sekunde über 5 s), `notices`
+(`worker.connected`/`disconnected`, `module.failed`, `voice.recovered`,
+`system.startup`). `age_s` misst das Dashboard selbst ab Empfang, damit
+abweichende Uhren der Geräte nicht stören.
+
+```
+python -m companion.dashboard --stdin-feed [--host H --port P --transcripts N]
+python -m companion.dashboard --demo [--host H --port P]   # Vorführdaten
+```
+
+Exit-Codes: 0 ok, 3 keine gültige `hello`-Zeile, 4 FastAPI fehlt bzw.
+Port belegt oder ungültige Argumente.
+
 ## 4. Kommandozeile
 
 ```
@@ -292,5 +347,5 @@ mit `--protocol` im Ergebnis und in `listen-<zeit>/protocol.jsonl`.
 
 ## 5. Geplant
 
-FastAPI (Verwaltung/Dashboard) und ROS-2-Topics folgen ab M1, siehe
-docs/ROADMAP.md.
+Schalter für Kamera/Mikrofon (M1.7), Verwaltung per FastAPI und ROS-2-Topics
+(M1b), siehe docs/ROADMAP.md.
