@@ -14,6 +14,7 @@ import pytest
 from companion.bench import __main__ as cli
 from companion.bench import listen
 from companion.bench.mic import levels
+from companion.voice.sources import PcmSource
 
 CHUNK = 800  # 50 ms bei 16 kHz
 
@@ -114,9 +115,9 @@ def test_measure_transcribes_live_and_reports():
         FakeBackend(), "de", on_result=seen.append, coalesce=False
     )
     transcriber.start()
-    result = listen.measure(
-        io.BytesIO(audio), transcriber, duration=60, vad=listen.EnergyVad()
-    )
+    source = PcmSource(audio)
+    source.open()
+    result = listen.measure(source, transcriber, duration=60, vad=listen.EnergyVad())
     assert result["utterances"] == 2
     assert result["transcribed"] == 2
     assert result["dropped"] == 0 and result["errors"] == 0
@@ -131,9 +132,9 @@ def test_measure_counts_backend_errors():
     audio = silence(1000) + tone(1500) + silence(1000)
     transcriber = listen.Transcriber(FakeBackend(fail=True), "de")
     transcriber.start()
-    result = listen.measure(
-        io.BytesIO(audio), transcriber, duration=60, vad=listen.EnergyVad()
-    )
+    source = PcmSource(audio)
+    source.open()
+    result = listen.measure(source, transcriber, duration=60, vad=listen.EnergyVad())
     assert result["utterances"] == 1
     assert result["errors"] == 1 and result["transcribed"] == 0
 

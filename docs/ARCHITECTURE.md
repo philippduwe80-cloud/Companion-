@@ -1,6 +1,6 @@
 # Architektur
 
-Stand: M0. Ziel-Architektur siehe CLAUDE.md §5; dieses Dokument beschreibt,
+Stand: M1.2. Ziel-Architektur siehe CLAUDE.md §5; dieses Dokument beschreibt,
 was umgesetzt ist, und wie neue Module andocken.
 
 ## Verzeichnisse
@@ -37,6 +37,10 @@ docs/          Dokumentation
 | `core/sensor_schema.py` | Sensorschema: Basisklasse, Prüfhilfen, Registry, `sensor.state` |
 | `perception/schema.py` | Bilddaten: `vision.person`, `vision.pose` (33 Punkte) |
 | `voice/schema.py` | Audio/Sprache: `audio.level`, `audio.vad`, `speech.transcript` |
+| `voice/service.py` | Audio-Dienst: Pegel, VAD, Transkript auf den Bus, Selbstheilung (M1.3) |
+| `voice/vad.py`, `voice/whisper.py`, `voice/levels.py` | Energie-VAD, whisper-server-Anbindung, Pegel |
+| `voice/sources.py` | Audioquellen: PulseAudio, Befehl, WAV, Mocks (M1.2) |
+| `perception/sources.py` | Bildquellen: Stream mit Neuverbindung, Datei, Foto, Mocks (M1.2) |
 | `bench/` | Messskripte M1.1 (`python -m companion.bench`), schwere Pakete erst bei Bedarf |
 | `modules/` | Beispielmodule `heartbeat`, `observer` |
 
@@ -52,7 +56,10 @@ Bedarf (D7).
 **Server-Knoten** (`companion server`):
 `CompanionCore` mit Modulen + `WorkerServer` in einer asyncio-Schleife.
 Worker-Ereignisse und Verbindungsänderungen landen als `Event` auf dem Bus;
-Module abonnieren sie dort.
+Module abonnieren sie dort. Mit `[voice] enabled = true` läuft dort auch der
+Audio-Dienst `VoiceModule` (M1.3, API.md §3b): Aufnahme und Transkription in
+eigenen Threads, whisper-server als Kindprozess, Ergebnisse als Sensordaten
+auf dem Bus.
 
 **Worker-Knoten** (`companion worker`): `WorkerAgent` hält dauerhaft eine
 Verbindung zum Server, sendet Heartbeats mit Ressourcen, führt zugewiesene

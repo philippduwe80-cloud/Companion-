@@ -22,3 +22,16 @@ backup_count = 5
 # Konsolenausgabe. Der Termux:Boot-Start setzt COMPANION_LOG_STDOUT=false,
 # damit logs/boot.log nur Start-/Neustart-/Absturzmeldungen enthält.
 stdout = true
+
+# Audio-Dienst (M1.3, docs/API.md §3b). Voraussetzungen: whisper.cpp mit
+# small-q8_0 (scripts/termux/build-whisper-cpp.sh) und Mikrofon
+# (scripts/termux/setup-audio.sh). Zum Einschalten enabled = true.
+[voice]
+enabled = false
+source = "parec"
+whisper_server = "~/whisper.cpp/build/bin/whisper-server"
+model = "~/whisper.cpp/models/ggml-small-q8_0.bin"
+threads = 4
+language = "de"
+# Nur Nullen so viele Sekunden → Mikrofonquelle neu laden (0 = aus).
+silence_recover_s = 5.0

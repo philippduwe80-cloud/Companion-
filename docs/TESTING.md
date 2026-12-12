@@ -65,6 +65,26 @@ registrieren muss.
    einige Minuten laufen lassen → `companion-<id>.log.1` … entstehen, nie mehr
    als `backup_count` alte Dateien.
 
+## Audio-Dienst (M1.3) auf nord2-01
+
+Voraussetzung: whisper.cpp mit small-q8_0 (`scripts/termux/build-whisper-cpp.sh`),
+Termux:API mit Mikrofon-Berechtigung, `sh scripts/termux/setup-audio.sh`.
+
+1. In `config/local.toml` ergänzen (Vorlage in `config/nord2-01.toml`):
+   `[voice]` mit `enabled = true`.
+2. Läuft der Server über Termux:Boot, zuerst `sh scripts/stop.sh`. Dann im
+   Vordergrund starten (Termux offen lassen):
+   `PYTHONPATH=src python -m companion server`. Danach Neustart des
+   Handys oder `sh scripts/run-forever.sh &` für den Dauerbetrieb.
+3. Erwartung im Log: `sensor.state … recording: True`, beim Sprechen
+   `audio.vad … active: True/False` und `speech.transcript` mit dem Text,
+   in ca. 1–2 s nach Satzende.
+4. Selbstheilung: Während der Server läuft, kurz in eine andere App wechseln
+   und zurück. Erwartung nach ca. 5 s: Warnung „liefert seit 5 s nur Nullen“,
+   `voice.recovered`, danach wieder Transkripte.
+5. Strg+C: `recording: False`, whisper-server beendet (`pgrep whisper-server`
+   leer).
+
 ## Messungen M1.1 auf den Nord2
 
 Ziel: entscheiden, ob die Nord2 Pose-Erkennung und deutsche Transkription

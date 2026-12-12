@@ -134,6 +134,72 @@ Beispiel:
            "processing_s": 1.9}}}
 ```
 
+## 3a. Sensorquellen (M1.2, Python-Schnittstelle)
+
+Kamera und Mikrofon werden über austauschbare Quellen gelesen; Dienste und
+Tests nutzen dieselbe Schnittstelle. Rohdaten bleiben im Speicher.
+
+**Audio** (`companion.voice.sources`, nur Standardbibliothek):
+
+```python
+with open_audio_source("parec") as source:  # AudioSource
+    for chunk in source.chunks(chunk_ms=50):  # AudioChunk
+        chunk.pcm, chunk.offset_s, chunk.captured_at, chunk.duration_s
+```
+
+| Kurzbeschreibung | Klasse | Zweck |
+|---|---|---|
+| `parec`, `parec:<gerät>` | `ParecSource` | PulseAudio-Mikrofon (Termux, D8) |
+| `command:<befehl>` | `CommandAudioSource` | beliebiger Befehl mit s16le mono auf stdout, z. B. ffmpeg |
+| `wav:<pfad>` | `WavFileSource` | WAV 16-bit mono, im Aufnahmetakt (Wiederholung) |
+| `silence`, `tone` | `SyntheticAudioSource` | Mock: Stille bzw. Ton/Stille-Wechsel |
+| – | `PcmSource` | Mock: PCM-Bytes aus dem Speicher |
+
+Format immer s16le mono, Standard 16 kHz. `read()` liefert `None`, wenn die
+Quelle endet; `close()` darf aus einem anderen Thread kommen (beendet ein
+blockierendes `read`). Fehler beim Öffnen: `SourceError`.
+
+**Bild** (`companion.perception.sources`, OpenCV/numpy erst beim Öffnen):
+
+```python
+with open_frame_source("http://127.0.0.1:8080/video", width=640) as source:
+    for frame in source.frames():  # Frame
+        frame.rgb, frame.index, frame.captured_at, frame.size
+```
+
+| Kurzbeschreibung | Klasse | Zweck |
+|---|---|---|
+| `http://…`, `rtsp://…` | `CaptureFrameSource` | Stream (IP Webcam), neu verbinden mit 1–30 s Wartezeit |
+| Videodatei, `0`, `1` … | `CaptureFrameSource` | Datei endet normal; Kamera-Nummer nur Linux/Tower |
+| `*.jpg`, `*.png` | `ImageFrameSource` | Foto endlos wiederholt |
+| `synthetic` | `SyntheticFrameSource` | Rauschen ohne Person (Grundlast) |
+| – | `ReplayFrameSource` | Mock: vorgegebene Bilder |
+
+`frame.rgb` ist ein RGB-Array H×W×3 (uint8). Die Auswahl der Quelle per
+Konfiguration folgt mit den Diensten (M1.3/M1.4).
+
+## 3b. Audio-Dienst (M1.3)
+
+`VoiceModule` (`companion.voice.service`) läuft als Modul im Server-Knoten,
+wenn `[voice] enabled = true` (Konfiguration siehe `config/nord2-01.toml`).
+Er veröffentlicht auf dem Event-Bus (Quelle `<knoten>/microphone`):
+
+| Ereignis | Wann | Inhalt |
+|---|---|---|
+| `sensor.state` | Start und Ende der Aufnahme | `sensor_type=microphone`, `recording` |
+| `audio.level` | alle `level_interval` s | mittlerer RMS- und Spitzenpegel (dBFS) |
+| `audio.vad` | Beginn/Ende einer Äußerung | `active`, beim Ende `duration_s` |
+| `speech.transcript` | nach der Transkription | `text`, `model`, `processing_s`, Beginn/Ende |
+| `voice.recovered` | Quelle verstummt (nur Nullen) und neu geladen | `silent_s`, `count` (Betriebsmeldung, kein Sensorschema) |
+
+Ablauf: Aufnahme-Thread (Quelle → Pegel → Energie-VAD) und
+Transkriptions-Thread (whisper-server, Rückstau gebündelt, `audio_ctx` je
+Länge). Geräuschtexte („*Klingeln*“) werden verworfen. Rohaudio wird nach
+der Transkription verworfen, nie gespeichert. Endet die Quelle oder stürzt
+whisper-server ab, beendet sich das Modul mit Fehler und der Core startet es
+mit Backoff neu. Der Observer protokolliert `audio.level` nur auf DEBUG;
+Transkripte stehen im Log (INFO).
+
 ## 4. Kommandozeile
 
 ```

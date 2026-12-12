@@ -68,11 +68,36 @@ class LoggingConfig:
 
 
 @dataclass(frozen=True)
+class VoiceConfig:
+    """Audio-Dienst (M1.3): Mikrofon → Sprachaktivität → Transkript."""
+
+    enabled: bool = False
+    # Quelle, siehe companion.voice.sources: parec, parec:<gerät>, command:…, tone
+    source: str = "parec"
+    # Transkription mit whisper-server (D11); aus = nur Pegel und VAD.
+    transcribe: bool = True
+    whisper_server: str = "~/whisper.cpp/build/bin/whisper-server"
+    model: str = "~/whisper.cpp/models/ggml-small-q8_0.bin"
+    threads: int = 4
+    port: int = 8178
+    language: str = "de"
+    chunk_ms: int = 50
+    # VAD: Abstand über dem Grundrauschen in dB (kleiner = empfindlicher).
+    margin_db: float = 12.0
+    max_utterance_s: float = 20.0
+    # Pegelmeldung audio.level alle n Sekunden.
+    level_interval: float = 1.0
+    # Nur Nullen so lange → Quelle neu laden (Android-Stummschaltung); 0 = aus.
+    silence_recover_s: float = 5.0
+
+
+@dataclass(frozen=True)
 class CompanionConfig:
     node: NodeConfig = field(default_factory=NodeConfig)
     server: ServerConfig = field(default_factory=ServerConfig)
     worker: WorkerConfig = field(default_factory=WorkerConfig)
     logging: LoggingConfig = field(default_factory=LoggingConfig)
+    voice: VoiceConfig = field(default_factory=VoiceConfig)
     base_dir: Path = PROJECT_ROOT
     source: Path | None = None
 
@@ -98,6 +123,7 @@ _SECTIONS = {
     "server": ServerConfig,
     "worker": WorkerConfig,
     "logging": LoggingConfig,
+    "voice": VoiceConfig,
 }
 
 
@@ -194,6 +220,15 @@ def _validate(config: CompanionConfig) -> None:
     if config.logging.backup_count < 1:
         # backupCount=0 hieße: keine Rotation, die Datei wächst unbegrenzt.
         raise ConfigError("[logging] backup_count muss >= 1 sein")
+    voice = config.voice
+    if voice.chunk_ms not in (10, 20, 25, 50, 100):
+        raise ConfigError("[voice] chunk_ms muss 10, 20, 25, 50 oder 100 sein")
+    if voice.threads < 1 or not 0 < voice.port <= 65535:
+        raise ConfigError("[voice] threads >= 1 und gültiger port erwartet")
+    if voice.level_interval <= 0 or voice.max_utterance_s <= 0:
+        raise ConfigError("[voice] level_interval und max_utterance_s müssen > 0 sein")
+    if voice.silence_recover_s < 0:
+        raise ConfigError("[voice] silence_recover_s muss >= 0 sein")
     if not (config.logging.to_file or config.logging.stdout):
         raise ConfigError("[logging] to_file und stdout sind beide aus: kein Log")
 
