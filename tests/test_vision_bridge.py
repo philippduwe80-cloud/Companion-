@@ -120,7 +120,8 @@ def test_bridge_drops_events_without_connection(run):
     assert bridge.forwarded == 0
 
 
-def test_bridge_restarts_ended_process_with_backoff(run):
+def test_bridge_restarts_ended_process_with_backoff(run, caplog):
+    caplog.set_level("WARNING", logger="companion.device.bridge")
     line = json.dumps({"name": "vision.person", "data": PRESENCE})
 
     async def scenario():
@@ -134,8 +135,9 @@ def test_bridge_restarts_ended_process_with_backoff(run):
         await job
         return bridge
 
-    bridge = run(scenario())
-    assert bridge.last_exit == 0
+    run(scenario())
+    # Der letzte Lauf kann beim Stopp beendet worden sein; frühere endeten selbst.
+    assert "Prozess beendet (Code 0)" in caplog.text
 
 
 def test_bridge_stop_ends_whole_process_group(run, tmp_path):
