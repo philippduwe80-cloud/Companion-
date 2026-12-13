@@ -45,7 +45,7 @@ Es gibt keine Aktoren und keine proaktiven Dialoge (M1-Vorgabe).
 | ruff check / format | sauber |
 | CI (Python 3.11–3.14, Docker Compose) | bestanden (PR #10) |
 | Einzelprüfungen M1.3–M1.7 auf den Nord2 (TESTING.md) | bestanden (Ronny, 2026-12-12/13) |
-| pytest auf nord2-01 / nord2-02 (Termux, Python 3.14) | _offen_ |
+| pytest auf nord2-01 / nord2-02 (Termux, Python 3.14) | je 292 bestanden, 11 übersprungen (OpenCV/numpy/FastAPI nur in Debian), 2026-12-13 |
 | Dashboard- und OpenCV-Tests in Debian-proot | _offen_ |
 | Autostart beider Handys mit allen Diensten | _offen_ |
 | Ausfall Kamera-App, Server, Worker, WLAN (u. a. M1.4 Schritte 5–6) | _offen_ |

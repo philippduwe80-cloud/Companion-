@@ -231,10 +231,11 @@ Kalibrierdatei `runtime/calibration/nord2-02-camera.json` mit
    fehlt ruff: `pkg install ruff`):
    `pytest -q` und `ruff check . && ruff format --check .`.
    Zusätzlich in Debian (venv aktiv, ggf. vorher `pip install pytest httpx`):
-   auf nord2-02 `python -m pytest -q tests/test_sources.py` (OpenCV-Tests),
-   auf nord2-01 `python -m pytest -q tests/test_dashboard.py` (FastAPI-Tests).
-   Erwartung: alles bestanden, nichts übersprungen außer den Tests für das
-   jeweils nicht installierte Extra. Zahlen notieren.
+   auf nord2-02 `python -m pytest -q tests/test_bench.py tests/test_calibration.py tests/test_sources.py`
+   (OpenCV/numpy), auf nord2-01 `python -m pytest -q tests/test_dashboard.py`
+   (FastAPI). Erwartung: in Termux alles bestanden, 11 übersprungen (OpenCV,
+   numpy, FastAPI fehlen dort absichtlich); in Debian ist jeweils nichts
+   davon übersprungen. Zahlen notieren.
 2. **Autostart.** Beide Handys neu starten, nichts von Hand starten.
    Erwartung nach ca. 1–2 min: Dashboard
    `http://<ip-von-nord2-01>:8000/?token=<token>` zeigt „verbunden“,
