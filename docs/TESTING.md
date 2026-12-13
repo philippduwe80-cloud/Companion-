@@ -227,7 +227,8 @@ Kalibrierdatei `runtime/calibration/nord2-02-camera.json` mit
 `"width": 1088, "height": 1088` vorhanden.
 
 1. **Automatische Tests auf dem Gerät.** Boot-Instanz mit `sh scripts/stop.sh`
-   anhalten. In Termux auf beiden Handys:
+   anhalten. In Termux auf beiden Handys (fehlt pytest: `pip install pytest`,
+   fehlt ruff: `pkg install ruff`):
    `pytest -q` und `ruff check . && ruff format --check .`.
    Zusätzlich in Debian (venv aktiv, ggf. vorher `pip install pytest httpx`):
    auf nord2-02 `python -m pytest -q tests/test_sources.py` (OpenCV-Tests),
