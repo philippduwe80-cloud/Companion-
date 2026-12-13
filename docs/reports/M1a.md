@@ -47,11 +47,11 @@ Es gibt keine Aktoren und keine proaktiven Dialoge (M1-Vorgabe).
 | Einzelprüfungen M1.3–M1.7 auf den Nord2 (TESTING.md) | bestanden (Ronny, 2026-12-12/13) |
 | pytest auf nord2-01 / nord2-02 (Termux, Python 3.14) | je 292 bestanden, 11 übersprungen (OpenCV/numpy/FastAPI nur in Debian), 2026-12-13 |
 | Dashboard- und OpenCV-Tests in Debian-proot (Python 3.13) | nord2-02: 60/60 (Bench, Kalibrierung, Quellen); nord2-01: 35/35 (Dashboard), 1 Warnung (Starlette empfiehlt `httpx2` statt `httpx` im TestClient, nur Tests betroffen), 2026-12-13 |
-| Autostart beider Handys mit allen Diensten | _offen_ |
-| Ausfall Kamera-App, Server, Worker, WLAN (u. a. M1.4 Schritte 5–6) | _offen_ |
-| Schalter-Kurzprobe | _offen_ |
-| Dauerlauf 1 h: Bildrate, Transkription, Speicher, keine Neustarts | _offen_ |
-| Keine Bild-/Tondateien gespeichert | _offen_ |
+| Autostart beider Handys mit allen Diensten | bestanden (Ronny, 2026-12-13) |
+| Ausfall Kamera-App, Server, Worker, WLAN (u. a. M1.4 Schritte 5–6) | bestanden, Wiederverbindung ohne Eingriff (Ronny, 2026-12-13) |
+| Schalter-Kurzprobe | bestanden (Ronny, 2026-12-13) |
+| Dauerlauf 1 h: Bildrate, Transkription, Speicher, keine Neustarts | keine unerwarteten Fehler im Log; Pose nach ca. 2 h Betrieb 7,1 fps (Ronny, 2026-12-13); Speicher _offen_ |
+| Keine Bild-/Tondateien gespeichert | bestanden (Ronny, 2026-12-13) |
 
 ## Abweichungen vom M1-Ziel (kommen mit M1b)
 
