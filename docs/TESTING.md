@@ -230,9 +230,12 @@ Kalibrierdatei `runtime/calibration/nord2-02-camera.json` mit
    anhalten. In Termux auf beiden Handys (fehlt pytest: `pip install pytest`,
    fehlt ruff: `pkg install ruff`):
    `pytest -q` und `ruff check . && ruff format --check .`.
-   Zusätzlich in Debian (venv aktiv, ggf. vorher `pip install pytest httpx`):
-   auf nord2-02 `python -m pytest -q tests/test_bench.py tests/test_calibration.py tests/test_sources.py`
-   (OpenCV/numpy), auf nord2-01 `python -m pytest -q tests/test_dashboard.py`
+   Zusätzlich in Debian, mit dem Python des venv (als derselbe Benutzer, der
+   es eingerichtet hat; auf nord2-01 für das Dashboard root, also
+   `proot-distro login debian`), `cd ~/Companion`, einmalig
+   `~/.venvs/companion/bin/pip install pytest httpx`, dann
+   auf nord2-02 `~/.venvs/companion/bin/python -m pytest -q tests/test_bench.py tests/test_calibration.py tests/test_sources.py`
+   (OpenCV/numpy), auf nord2-01 `~/.venvs/companion/bin/python -m pytest -q tests/test_dashboard.py`
    (FastAPI). Erwartung: in Termux alles bestanden, 11 übersprungen (OpenCV,
    numpy, FastAPI fehlen dort absichtlich); in Debian ist jeweils nichts
    davon übersprungen. Zahlen notieren.
