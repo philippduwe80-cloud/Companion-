@@ -211,6 +211,82 @@ Vordergrundstarts die Boot-Instanz mit `sh scripts/stop.sh` anhalten.
 7. Auf nord2-02 `python -m companion privacy camera off` → Fehlermeldung
    „Schalten nur auf dem Server-Knoten“, nichts ändert sich.
 
+## Abnahme M1a (M1.8) auf nord2-01 und nord2-02
+
+Gesamtdurchlauf mit allen Diensten zugleich, so wie sie im Betrieb laufen
+(Termux:Boot). Die Einzelprüfungen M1.3–M1.7 oben sind bereits bestanden
+und werden nicht wiederholt. Ergebnisse trägt der Bericht
+`docs/reports/M1a.md` ein.
+
+Voraussetzung: Auf beiden Handys `git pull` und `sh scripts/termux/setup.sh
+<nord2-01|nord2-02>`. `config/local.toml`: auf nord2-01 `[voice]` und
+`[dashboard]` mit `enabled = true` und gesetztem `token`, auf nord2-02
+`[vision]` mit `enabled = true`. IP Webcam auf nord2-02 läuft mit 1088×1088, `[vision] width = 1088` in
+`config/local.toml` auf nord2-02 (Vorlage `config/nord2-02.toml`),
+Kalibrierdatei `runtime/calibration/nord2-02-camera.json` mit
+`"width": 1088, "height": 1088` vorhanden.
+
+1. **Automatische Tests auf dem Gerät.** Boot-Instanz mit `sh scripts/stop.sh`
+   anhalten. In Termux auf beiden Handys (fehlt pytest: `pip install pytest`,
+   fehlt ruff: `pkg install ruff`):
+   `pytest -q` und `ruff check . && ruff format --check .`.
+   Zusätzlich in Debian, mit dem Python des venv (als derselbe Benutzer, der
+   es eingerichtet hat; auf nord2-01 für das Dashboard root, also
+   `proot-distro login debian`), `cd ~/Companion`, einmalig
+   `~/.venvs/companion/bin/pip install pytest httpx`, dann
+   auf nord2-02 `~/.venvs/companion/bin/python -m pytest -q tests/test_bench.py tests/test_calibration.py tests/test_sources.py`
+   (OpenCV/numpy), auf nord2-01 `~/.venvs/companion/bin/python -m pytest -q tests/test_dashboard.py`
+   (FastAPI). Erwartung: in Termux alles bestanden, 11 übersprungen (OpenCV,
+   numpy, FastAPI fehlen dort absichtlich); in Debian ist jeweils nichts
+   davon übersprungen. Zahlen notieren.
+2. **Autostart.** Beide Handys neu starten, nichts von Hand starten.
+   Erwartung nach ca. 1–2 min: Dashboard
+   `http://<ip-von-nord2-01>:8000/?token=<token>` zeigt „verbunden“,
+   nord2-01 und nord2-02 online, Kamera und Mikrofon „● Aufnahme“.
+   `logs/boot.log` auf beiden enthält nur `run-forever[...]`-Zeilen.
+3. **Alles zusammen.** Vor nord2-02 bewegen und dabei sprechen. Erwartung:
+   Strichfigur folgt, Personenzahl 1; Pegel und „Sprache“ reagieren, das
+   Transkript steht ca. 1–2 s nach Satzende in der Liste. Niemand im Bild →
+   Figur verschwindet, Personenzahl 0.
+4. **Ausfall Kamera-App** (offen aus M1.4 Schritt 5). IP Webcam beenden,
+   ca. 30 s warten, wieder starten. Erwartung: im Log von nord2-02
+   `Bildquelle unterbrochen, neuer Versuch …` (Wartezeit wächst bis 30 s),
+   nach dem Start von IP Webcam `Bildquelle wieder verbunden`, danach ohne
+   Eingriff wieder Posen im Dashboard (spätestens ca. 30 s später).
+5. **Ausfall Server** (offen aus M1.4 Schritt 5). Auf nord2-01
+   `sh scripts/stop.sh`. Erwartung: Dashboard „Dashboard nicht erreichbar“;
+   auf nord2-02 im Log `keine Verbindung zum Core, … Ereignisse verworfen`;
+   in Termux und Debian auf nord2-01 `pgrep -af "companion.dashboard|parec|whisper-server"`
+   leer. Dann `sh scripts/run-forever.sh > logs/boot.log 2>&1 &` (oder Neustart des
+   Handys) → Worker verbindet sich von selbst, Seite lädt sich neu, Posen
+   und Transkripte laufen wieder.
+6. **Worker beenden** (offen aus M1.4 Schritt 6). Auf nord2-02
+   `sh scripts/stop.sh`. Erwartung: in Termux und Debian
+   `pgrep -af companion.perception` leer; Dashboard zeigt nord2-02 nach
+   ca. 15 s „disconnected“. Danach wieder starten wie in Schritt 5.
+7. **WLAN-Ausfall.** WLAN an nord2-02 für ca. 30 s aus- und wieder
+   einschalten. Erwartung: nord2-02 kurz „disconnected“, danach ohne
+   Eingriff wieder online mit Posen.
+8. **Schalter-Kurzprobe.** Auf nord2-01 `python -m companion privacy all off`
+   → Dashboard zeigt beide „Aus“, keine Posen, keine Transkripte;
+   `python -m companion privacy all on` → beides läuft wieder.
+9. **Dauerlauf 1 h.** Alles laufen lassen, zwischendurch ins Bild gehen und
+   sprechen. Am Anfang und am Ende auf beiden Handys festhalten:
+   `ps -A -o pid,rss,etime,args | grep -E "companion|whisper|parec" | grep -v grep`.
+   Danach prüfen:
+   - `grep "Pose:" logs/companion-nord2-02.log | tail -5` → Bildrate notieren.
+     M1.1 hatte 7–8 fps bei 640×480; 1088×1088 hat fast viermal so viele
+     Pixel. Liegt sie deutlich unter 7 fps, kann `[vision] width = 640`
+     helfen (Bild wird verkleinert, Kalibrierung lässt sich mit `scaled()`
+     umrechnen);
+   - `grep -E "ERROR|deaktiviert|neu gestartet" logs/companion-*.log logs/boot.log`
+     → nichts Unerwartetes;
+   - Speicher (RSS) am Ende nicht deutlich höher als am Anfang;
+   - Transkripte kommen am Ende so schnell wie am Anfang.
+10. **Keine Rohdaten gespeichert** (CLAUDE.md §8). Auf beiden Handys
+    `find ~/Companion -newer config/local.toml -type f \( -name "*.wav" -o -name "*.pcm" -o -name "*.jpg" -o -name "*.png" -o -name "*.mp4" \)`
+    → leer. `du -sh ~/Companion/logs ~/Companion/runtime` notieren.
+
 ## Messungen M1.1 auf den Nord2
 
 Ziel: entscheiden, ob die Nord2 Pose-Erkennung und deutsche Transkription
@@ -251,7 +327,8 @@ demselben Handy aus (D8). Gemessen wird die Auswertung (`detect_ms`, `fps`);
    `sh /data/data/com.termux/files/home/Companion/scripts/proot/setup-sensors.sh`.
    Je Sitzung: `proot-distro login debian`, dann
    `cd ~/Companion && . ~/.venvs/companion/bin/activate`.
-4. **nord2-02, Kamera:** App „IP Webcam“ installieren, Auflösung 640×480,
+4. **nord2-02, Kamera:** App „IP Webcam“ installieren, Auflösung 1088×1088
+   (Betrieb seit 2026-12-13; die Messungen M1.1 liefen mit 640×480),
    „Server starten“. Die App muss im Vordergrund bleiben bzw. darf nicht von
    der Akku-Optimierung gestoppt werden.
 5. **Testaufnahme (nord2-01, Termux):** Text aus

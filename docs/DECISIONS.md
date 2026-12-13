@@ -2,6 +2,18 @@
 
 Format: Datum – Entscheidung – Begründung – Folgen. Neue Einträge oben.
 
+## 2026-12-13 – D16: Absicherung des Gerätenetzes erst vor den Aktoren (M6)
+M1a wird ohne Authentifizierung und Verschlüsselung im Gerätenetz
+abgenommen. Gemeinsamer Schlüssel bzw. TLS kommt spätestens vor M6.
+*Begründung:* Bis M6 gibt es keine Aktoren; die Handys laufen im
+vertrauenswürdigen Heimnetz. Die Abnahme M1a soll prüfen, nicht neue
+Funktionen bringen.
+*Folgen:* Bekannte Grenze in docs/SECURITY.md und im Bericht M1a: Jeder im
+WLAN kann sich als Worker anmelden, Ereignisse einspeisen und (ohne
+Dashboard-Token) Transkripte lesen. Ersetzt die frühere Vorgabe „vor
+Sensorik (M1)“ in docs/SECURITY.md.
+*Entschieden von:* Ronny (2026-12-13).
+
 ## 2026-12-13 – D15: Datenschutz-Schalter im Server, schaltbar per Befehl und Dashboard
 Der Server führt je Sensortyp (`camera`, `microphone`) einen Schalter und
 speichert ihn in `runtime/privacy.json`. Geschaltet wird mit
@@ -61,6 +73,8 @@ ein stabiles Schema vermeidet eine Versionsänderung ohne Nutzen. Die
 Kalibrierung lässt sich mit `--verify` (Abstand zum Brett) nachprüfen.
 *Folgen:* Neue Kalibrierung nötig bei anderer Auflösung oder anderem Handy;
 Autofokus kann die Werte leicht verschieben.
+*Nachtrag 2026-12-13:* Betriebsauflösung von IP Webcam ist jetzt 1088×1088
+(Ronny); Kalibrierung und `[vision] width` (nord2-02) passen dazu.
 *Entschieden von:* Ronny (2026-12-12).
 
 ## 2026-12-12 – D12: Bild-Dienst als Teilprozess des Termux-Workers
