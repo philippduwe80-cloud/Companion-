@@ -12,8 +12,8 @@ am Tower).
 Companion sieht und hört auf zwei OnePlus Nord2 ohne Zusatzhardware:
 - nord2-02 erkennt Personen und ihre Haltung (33 Pose-Punkte, relative
   3D-Haltung in Metern um die Hüfte) aus der Handykamera (IP Webcam,
-  1088×1088); gemessen wurden in M1.1 ca. 7–8 Bilder/s bei 640×480, die
-  Rate bei 1088×1088 misst der Dauerlauf;
+  1088×1088) mit ca. 7,1 Bildern/s, Erkennung im Mittel ca. 87 ms
+  (2026-12-13; M1.1: 7,8 fps bei 640×480);
 - nord2-01 misst Pegel und Sprachaktivität und schreibt Deutsch lokal mit
   ca. 1–2 s Verzögerung mit (whisper.cpp small-q8_0);
 - ein Browser-Dashboard auf nord2-01 zeigt Knoten, Sensoren mit
@@ -70,8 +70,8 @@ Es gibt keine Aktoren und keine proaktiven Dialoge (M1-Vorgabe).
   Aktoren (M6, D16).
 - Kamera „aus“ beendet den Bild-Dienst, aber IP Webcam hält die Kamera offen
   (ohne Root nicht abschaltbar, D15).
-- Pose-Rate in M1.1 7–8 fps (640×480) knapp unter dem Ziel 8 fps, bei
-  1088×1088 noch nicht gemessen; Temperatur in proot nicht
+- Pose-Rate ca. 7,1 fps bei 1088×1088 (M1.1: 7,8 fps bei 640×480), unter
+  dem Ziel 8 fps; Temperatur in proot nicht
   lesbar, Drosselung nur über die Bildrate erkennbar.
 - IP-Webcam-Ton wird nicht genutzt (Anlauf ~5 s, Hänger); Ton nur von
   nord2-01.
