@@ -167,7 +167,7 @@ blockierendes `read`). Fehler beim Öffnen: `SourceError`.
 **Bild** (`companion.perception.sources`, OpenCV/numpy erst beim Öffnen):
 
 ```python
-with open_frame_source("http://127.0.0.1:8080/video", width=640) as source:
+with open_frame_source("http://127.0.0.1:8080/video", width=1088) as source:
     for frame in source.frames():  # Frame
         frame.rgb, frame.index, frame.captured_at, frame.size
 ```

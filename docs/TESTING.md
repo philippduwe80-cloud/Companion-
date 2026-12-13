@@ -221,8 +221,10 @@ und werden nicht wiederholt. Ergebnisse trägt der Bericht
 Voraussetzung: Auf beiden Handys `git pull` und `sh scripts/termux/setup.sh
 <nord2-01|nord2-02>`. `config/local.toml`: auf nord2-01 `[voice]` und
 `[dashboard]` mit `enabled = true` und gesetztem `token`, auf nord2-02
-`[vision]` mit `enabled = true`. IP Webcam auf nord2-02 läuft (640×480),
-Kalibrierdatei `runtime/calibration/nord2-02-camera.json` vorhanden.
+`[vision]` mit `enabled = true`. IP Webcam auf nord2-02 läuft mit 1088×1088, `[vision] width = 1088` in
+`config/local.toml` auf nord2-02 (Vorlage `config/nord2-02.toml`),
+Kalibrierdatei `runtime/calibration/nord2-02-camera.json` mit
+`"width": 1088, "height": 1088` vorhanden.
 
 1. **Automatische Tests auf dem Gerät.** Boot-Instanz mit `sh scripts/stop.sh`
    anhalten. In Termux auf beiden Handys:
@@ -267,7 +269,11 @@ Kalibrierdatei `runtime/calibration/nord2-02-camera.json` vorhanden.
    sprechen. Am Anfang und am Ende auf beiden Handys festhalten:
    `ps -A -o pid,rss,etime,args | grep -E "companion|whisper|parec" | grep -v grep`.
    Danach prüfen:
-   - `grep "Pose:" logs/companion-nord2-02.log | tail -5` → weiter ca. 7–8 fps;
+   - `grep "Pose:" logs/companion-nord2-02.log | tail -5` → Bildrate notieren.
+     M1.1 hatte 7–8 fps bei 640×480; 1088×1088 hat fast viermal so viele
+     Pixel. Liegt sie deutlich unter 7 fps, kann `[vision] width = 640`
+     helfen (Bild wird verkleinert, Kalibrierung lässt sich mit `scaled()`
+     umrechnen);
    - `grep -E "ERROR|deaktiviert|neu gestartet" logs/companion-*.log logs/boot.log`
      → nichts Unerwartetes;
    - Speicher (RSS) am Ende nicht deutlich höher als am Anfang;
@@ -316,7 +322,8 @@ demselben Handy aus (D8). Gemessen wird die Auswertung (`detect_ms`, `fps`);
    `sh /data/data/com.termux/files/home/Companion/scripts/proot/setup-sensors.sh`.
    Je Sitzung: `proot-distro login debian`, dann
    `cd ~/Companion && . ~/.venvs/companion/bin/activate`.
-4. **nord2-02, Kamera:** App „IP Webcam“ installieren, Auflösung 640×480,
+4. **nord2-02, Kamera:** App „IP Webcam“ installieren, Auflösung 1088×1088
+   (Betrieb seit 2026-12-13; die Messungen M1.1 liefen mit 640×480),
    „Server starten“. Die App muss im Vordergrund bleiben bzw. darf nicht von
    der Akku-Optimierung gestoppt werden.
 5. **Testaufnahme (nord2-01, Termux):** Text aus

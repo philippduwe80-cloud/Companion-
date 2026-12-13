@@ -35,7 +35,9 @@ launcher = "proot-distro login debian --"
 python = "~/.venvs/companion/bin/python"
 source = "http://127.0.0.1:8080/video"
 model = "runtime/models/pose_landmarker_lite.task"
-width = 640
+# Bildbreite für die Pose-Erkennung; gleich der IP-Webcam-Auflösung
+# (1088×1088, Stand 2026-12-13) und der Kalibrierung, also ohne Skalierung.
+width = 1088
 # Höchstens n vision.pose je Sekunde an den Server; 0 = jedes Bild.
 max_pose_rate = 0.0
 presence_interval = 5.0

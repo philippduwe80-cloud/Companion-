@@ -27,7 +27,7 @@ im Router empfohlen.
 | Knoten | Sensor | Verarbeitung |
 |---|---|---|
 | nord2-01 | Mikrofon über PulseAudio in Termux (`module-sles-source`) | Pegel, Sprachaktivität, Transkription (whisper.cpp in Termux oder faster-whisper in Debian-proot); Server; Dashboard (Debian-proot, D10) |
-| nord2-02 | Handykamera über App „IP Webcam“ (MJPEG, 640×480) | Personen-/Pose-Erkennung mit MediaPipe in Debian-proot |
+| nord2-02 | Handykamera über App „IP Webcam“ (MJPEG, 1088×1088) | Personen-/Pose-Erkennung mit MediaPipe in Debian-proot |
 | drittes Nord2 | – | Reserve |
 
 Grenzen der Handys: kein Tiefensensor, keine Richtungserkennung beim

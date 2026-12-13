@@ -11,8 +11,9 @@ am Tower).
 
 Companion sieht und hört auf zwei OnePlus Nord2 ohne Zusatzhardware:
 - nord2-02 erkennt Personen und ihre Haltung (33 Pose-Punkte, relative
-  3D-Haltung in Metern um die Hüfte) mit ca. 7–8 Bildern/s aus der
-  Handykamera;
+  3D-Haltung in Metern um die Hüfte) aus der Handykamera (IP Webcam,
+  1088×1088); gemessen wurden in M1.1 ca. 7–8 Bilder/s bei 640×480, die
+  Rate bei 1088×1088 misst der Dauerlauf;
 - nord2-01 misst Pegel und Sprachaktivität und schreibt Deutsch lokal mit
   ca. 1–2 s Verzögerung mit (whisper.cpp small-q8_0);
 - ein Browser-Dashboard auf nord2-01 zeigt Knoten, Sensoren mit
@@ -42,7 +43,7 @@ Es gibt keine Aktoren und keine proaktiven Dialoge (M1-Vorgabe).
 |---|---|
 | pytest im Cloud-Container (Python 3.13, x86_64, mit FastAPI und OpenCV) | 303/303 bestanden (2026-12-13) |
 | ruff check / format | sauber |
-| CI (Python 3.11–3.14, Docker Compose) | _offen (PR)_ |
+| CI (Python 3.11–3.14, Docker Compose) | bestanden (PR #10) |
 | Einzelprüfungen M1.3–M1.7 auf den Nord2 (TESTING.md) | bestanden (Ronny, 2026-12-12/13) |
 | pytest auf nord2-01 / nord2-02 (Termux, Python 3.14) | _offen_ |
 | Dashboard- und OpenCV-Tests in Debian-proot | _offen_ |
@@ -69,7 +70,8 @@ Es gibt keine Aktoren und keine proaktiven Dialoge (M1-Vorgabe).
   Aktoren (M6, D16).
 - Kamera „aus“ beendet den Bild-Dienst, aber IP Webcam hält die Kamera offen
   (ohne Root nicht abschaltbar, D15).
-- Pose-Rate 7–8 fps knapp unter dem Ziel 8 fps; Temperatur in proot nicht
+- Pose-Rate in M1.1 7–8 fps (640×480) knapp unter dem Ziel 8 fps, bei
+  1088×1088 noch nicht gemessen; Temperatur in proot nicht
   lesbar, Drosselung nur über die Bildrate erkennbar.
 - IP-Webcam-Ton wird nicht genutzt (Anlauf ~5 s, Hänger); Ton nur von
   nord2-01.

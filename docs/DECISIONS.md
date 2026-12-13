@@ -73,6 +73,8 @@ ein stabiles Schema vermeidet eine Versionsänderung ohne Nutzen. Die
 Kalibrierung lässt sich mit `--verify` (Abstand zum Brett) nachprüfen.
 *Folgen:* Neue Kalibrierung nötig bei anderer Auflösung oder anderem Handy;
 Autofokus kann die Werte leicht verschieben.
+*Nachtrag 2026-12-13:* Betriebsauflösung von IP Webcam ist jetzt 1088×1088
+(Ronny); Kalibrierung und `[vision] width` (nord2-02) passen dazu.
 *Entschieden von:* Ronny (2026-12-12).
 
 ## 2026-12-12 – D12: Bild-Dienst als Teilprozess des Termux-Workers

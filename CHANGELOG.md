@@ -12,6 +12,8 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 - D16: Absicherung des Gerätenetzes erst vor den Aktoren (M6);
   SECURITY.md entsprechend.
 - HARDWARE.md: Testaufbau auf Stand M1a.
+- Kameraauflösung 1088×1088 (IP Webcam, Kalibrierung): `[vision] width = 1088`
+  in `config/nord2-02.toml`, Doku angepasst.
 - Version 0.2.0.
 
 ### M1.7 abgeschlossen (2026-12-13)
