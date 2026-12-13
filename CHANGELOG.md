@@ -2,7 +2,17 @@
 
 Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
-## [Unveröffentlicht]
+## [0.2.0] – Meilenstein M1a (Abnahme auf den Geräten offen)
+
+### M1.8 – Abnahme M1a (2026-12-13)
+- Abschlussbericht `docs/reports/M1a.md` (Entwurf, Prüfergebnisse folgen).
+- TESTING.md: Abschnitt „Abnahme M1a“ – Gesamtdurchlauf mit allen Diensten,
+  Autostart, Ausfälle (Kamera-App, Server, Worker, WLAN), Schalter,
+  Dauerlauf 1 h, keine Rohdaten.
+- D16: Absicherung des Gerätenetzes erst vor den Aktoren (M6);
+  SECURITY.md entsprechend.
+- HARDWARE.md: Testaufbau auf Stand M1a.
+- Version 0.2.0.
 
 ### M1.7 abgeschlossen (2026-12-13)
 - Schalter auf nord2-01 und nord2-02 geprüft (TESTING.md Schritte 1–7).

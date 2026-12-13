@@ -38,11 +38,11 @@ Entscheidungen D7–D15.
 | M1.1 | Messung auf den Nord2: Pose-Bildrate, Transkriptionszeit, Mikrofon, Temperatur (docs/TESTING.md) | erledigt (2026-12-11, docs/reports/M1.1-messungen.md, D11) |
 | M1.2 | Quellen-Schnittstelle: Mock, Kamera-Stream, PulseAudio-Mikrofon | erledigt (2026-12-11, API.md §3a) |
 | M1.3 | Audio-Kette: Pegel, Sprachaktivität, Segmentierung, Transkription | erledigt (geprüft auf nord2-01, 2026-12-12) |
-| M1.4 | Bild-Kette 2D: Person, Pose, relative 3D-Haltung | erledigt (2026-12-12, Schritte 1–4 auf nord2-02 geprüft; Ausfalltests 5–6 offen) |
+| M1.4 | Bild-Kette 2D: Person, Pose, relative 3D-Haltung | erledigt (2026-12-12, Schritte 1–4 auf nord2-02 geprüft; Ausfalltests 5–6 in der Abnahme M1a) |
 | M1.5 | Kalibrierung (Intrinsik), Pixel → Sehstrahl | erledigt (2026-12-12, auf nord2-02 kalibriert und mit `--verify` geprüft, D13) |
 | M1.6 | Dashboard (FastAPI, D10, D14) | erledigt (2026-12-13, auf nord2-01 geprüft, TESTING.md Schritte 1–6) |
 | M1.7 | Datenschutz-Schalter Kamera/Mikrofon, Aufnahmeanzeige (D15) | erledigt (2026-12-13, auf nord2-01/-02 geprüft, TESTING.md Schritte 1–7) |
-| M1.8 | Abnahme M1a, Bericht | offen |
+| M1.8 | Abnahme M1a, Bericht | in Arbeit: Bericht docs/reports/M1a.md, Prüfung auf den Geräten offen (TESTING.md „Abnahme M1a“) |
 | M1b | Tower (Ubuntu 24.04, ROS 2), RGB-D, Tiefe, Punktwolke, 3D-Position, Mikrofonarray | offen, Kamera noch nicht gewählt |
 
 ## Offen für M1
@@ -50,6 +50,6 @@ Entscheidungen D7–D15.
 - Vorgabe Ronny (2026-12-08): mit minimaler Hardware beginnen; reicht die
   Leistung der Nord2 (Messung M1.1), bleibt das Setup, sonst Tower.
   Ergebnis M1.1: reicht (Pose lite ~8 fps, Transkription ~1 s Latenz).
-- Absicherung des Gerätenetzes (docs/SECURITY.md).
+- Absicherung des Gerätenetzes: erst vor M6 (D16, docs/SECURITY.md).
 - Verhältnis eigenes Protokoll ↔ ROS 2 (D4), mit M1b.
 - Kamera für M1b: Orbbec Gemini 2 oder Kinect (Version?), Budget.

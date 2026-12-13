@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "companion"
-version = "0.1.0"
+version = "0.2.0"
 description = "Modularer, lokaler, proaktiver Assistent (Kern, Gerätenetz, Sensorik ab M1)"
 readme = "README.md"
 requires-python = ">=3.11"

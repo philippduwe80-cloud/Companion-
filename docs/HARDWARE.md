@@ -1,14 +1,17 @@
 # Hardware
 
-## Aktueller Testaufbau (M0)
+## Aktueller Testaufbau (M1a)
 
 | Knoten | Gerät | System | Rolle | Konfiguration |
 |---|---|---|---|---|
-| nord2-01 | OnePlus Nord2 5G, 12 GB RAM | Android + Termux, Termux:Boot, Debian (proot) | Server (zentraler Knoten) | `config/nord2-01.toml`, IP 192.168.2.101 |
-| nord2-02 | OnePlus Nord2 5G, 12 GB RAM | Android + Termux | Worker | `config/nord2-02.toml` |
+| nord2-01 | OnePlus Nord2 5G, 12 GB RAM | Android 13 + Termux, Termux:Boot, Termux:API, Debian (proot) | Server, Mikrofon/Transkription, Dashboard | `config/nord2-01.toml` → `config/local.toml` |
+| nord2-02 | OnePlus Nord2 5G, 12 GB RAM | Android 13 + Termux, Termux:Boot, Debian (proot), App „IP Webcam“ | Worker, Kamera/Pose | `config/nord2-02.toml` → `config/local.toml`, `[worker] server_host` = IP von nord2-01 |
 
-Companion läuft direkt in Termux (Python ≥ 3.11); Debian/proot ist dafür nicht
-nötig.
+Kern, Server und Worker laufen direkt in Termux (Python ≥ 3.11).
+Pose-Erkennung (nord2-02) und Dashboard (nord2-01) laufen in Debian-proot
+(D7) als Teilprozesse (D12, D14); whisper.cpp läuft nativ in Termux (D11).
+Die IP von nord2-01 kann wechseln (DHCP); feste Adresse per Reservierung
+im Router empfohlen.
 
 ### Hinweise für den Dauerbetrieb auf Android
 
