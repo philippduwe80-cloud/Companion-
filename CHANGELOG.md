@@ -2,10 +2,11 @@
 
 Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
-## [0.2.0] – Meilenstein M1a (Abnahme auf den Geräten offen)
+## [0.2.0] – 2026-12-13 – Meilenstein M1a
 
 ### M1.8 – Abnahme M1a (2026-12-13)
-- Abschlussbericht `docs/reports/M1a.md` (Entwurf, Prüfergebnisse folgen).
+- M1a auf nord2-01/-02 abgenommen (TESTING.md „Abnahme M1a“, alle Schritte bestanden).
+- Abschlussbericht `docs/reports/M1a.md`.
 - TESTING.md: Abschnitt „Abnahme M1a“ – Gesamtdurchlauf mit allen Diensten,
   Autostart, Ausfälle (Kamera-App, Server, Worker, WLAN), Schalter,
   Dauerlauf 1 h, keine Rohdaten.

@@ -1,7 +1,7 @@
 # Abschlussbericht M1a – Sensorik mit vorhandener Hardware
 
-Stand 2026-12-13, Version 0.2.0. **Status: Prüfung auf den Geräten offen**
-(docs/TESTING.md, Abschnitt „Abnahme M1a“).
+Stand 2026-12-13, Version 0.2.0. **Status: abgenommen** (Ronny, 2026-12-13,
+nach docs/TESTING.md, Abschnitt „Abnahme M1a“).
 
 M1 ist nach D9 zweigeteilt. Dieser Bericht schließt **M1a** ab (zwei Nord2,
 keine Tiefe). **M1 als Ganzes ist erst nach M1b abgenommen** (RGB-D-Kamera
@@ -47,10 +47,11 @@ Es gibt keine Aktoren und keine proaktiven Dialoge (M1-Vorgabe).
 | Einzelprüfungen M1.3–M1.7 auf den Nord2 (TESTING.md) | bestanden (Ronny, 2026-12-12/13) |
 | pytest auf nord2-01 / nord2-02 (Termux, Python 3.14) | je 292 bestanden, 11 übersprungen (OpenCV/numpy/FastAPI nur in Debian), 2026-12-13 |
 | Dashboard- und OpenCV-Tests in Debian-proot (Python 3.13) | nord2-02: 60/60 (Bench, Kalibrierung, Quellen); nord2-01: 35/35 (Dashboard), 1 Warnung (Starlette empfiehlt `httpx2` statt `httpx` im TestClient, nur Tests betroffen), 2026-12-13 |
+| Bild und Ton gleichzeitig im Dashboard (Strichfigur und Transkripte) | bestanden (Ronny, 2026-12-13) |
 | Autostart beider Handys mit allen Diensten | bestanden (Ronny, 2026-12-13) |
 | Ausfall Kamera-App, Server, Worker, WLAN (u. a. M1.4 Schritte 5–6) | bestanden, Wiederverbindung ohne Eingriff (Ronny, 2026-12-13) |
 | Schalter-Kurzprobe | bestanden (Ronny, 2026-12-13) |
-| Dauerlauf 1 h: Bildrate, Transkription, Speicher, keine Neustarts | keine unerwarteten Fehler im Log; Pose nach ca. 2 h Betrieb 7,1 fps (Ronny, 2026-12-13); Speicher _offen_ |
+| Dauerlauf 1 h: Bildrate, Transkription, Speicher, keine Neustarts | keine unerwarteten Fehler im Log; Pose nach ca. 2 h Betrieb 7,1 fps; Speicher stabil, Transkripte am Ende so schnell wie am Anfang (Ronny, 2026-12-13) |
 | Keine Bild-/Tondateien gespeichert | bestanden (Ronny, 2026-12-13) |
 
 ## Abweichungen vom M1-Ziel (kommen mit M1b)
@@ -82,6 +83,8 @@ Es gibt keine Aktoren und keine proaktiven Dialoge (M1-Vorgabe).
   verlängert.
 
 ## Offene Punkte für M1b
+
+Nächster Schritt laut Projektregel in einem eigenen Thread: M1b.
 
 1. Kamera wählen: Orbbec Gemini 2 oder vorhandene Kinect (D9), Budget.
 2. Tower: Ubuntu 24.04, ROS 2 Jazzy, Docker (D2); RAM und Termin offen.

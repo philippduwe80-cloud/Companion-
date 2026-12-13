@@ -6,7 +6,7 @@ und geprüft sein, bevor der nächste beginnt.
 | Meilenstein | Status |
 |---|---|
 | M0 – Umgebung | abgeschlossen am 2026-12-08 (siehe docs/reports/M0.md) |
-| M1 – Sensorik | in Arbeit: M1a (ohne Tiefe) läuft, M1b (RGB-D) nach Kamerawahl (D9) |
+| M1 – Sensorik | in Arbeit: M1a (ohne Tiefe) abgenommen am 2026-12-13 (docs/reports/M1a.md), M1b (RGB-D) nach Kamerawahl (D9) |
 | M2 – Raum/Objektgedächtnis | offen |
 | M3 – Tätigkeiten/Situationen | offen |
 | M4 – Dialog | offen |
@@ -42,7 +42,7 @@ Entscheidungen D7–D15.
 | M1.5 | Kalibrierung (Intrinsik), Pixel → Sehstrahl | erledigt (2026-12-12, auf nord2-02 kalibriert und mit `--verify` geprüft, D13) |
 | M1.6 | Dashboard (FastAPI, D10, D14) | erledigt (2026-12-13, auf nord2-01 geprüft, TESTING.md Schritte 1–6) |
 | M1.7 | Datenschutz-Schalter Kamera/Mikrofon, Aufnahmeanzeige (D15) | erledigt (2026-12-13, auf nord2-01/-02 geprüft, TESTING.md Schritte 1–7) |
-| M1.8 | Abnahme M1a, Bericht | in Arbeit: Bericht docs/reports/M1a.md, Prüfung auf den Geräten offen (TESTING.md „Abnahme M1a“) |
+| M1.8 | Abnahme M1a, Bericht | erledigt (2026-12-13, M1a abgenommen, docs/reports/M1a.md) |
 | M1b | Tower (Ubuntu 24.04, ROS 2), RGB-D, Tiefe, Punktwolke, 3D-Position, Mikrofonarray | offen, Kamera noch nicht gewählt |
 
 ## Offen für M1
