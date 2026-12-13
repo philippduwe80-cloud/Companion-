@@ -87,19 +87,33 @@ class TaskManager:
             raise RuntimeError(
                 f"Kein verbundener Worker mit Fähigkeit '{required_capability}'."
             )
+        return await self.assign(
+            worker.node_id, task_type, parameters, required_capability
+        )
 
+    async def assign(
+        self,
+        worker_id: str,
+        task_type: str,
+        parameters: dict[str, Any],
+        required_capability: str = "",
+    ) -> Task:
+        """Vergibt eine Aufgabe an genau diesen Worker (z. B. ``privacy.set``).
+
+        Wirft ``RuntimeError``, wenn er nicht verbunden ist.
+        """
         task = Task(
             task_id=str(uuid4()),
             task_type=task_type,
             required_capability=required_capability,
-            worker_id=worker.node_id,
+            worker_id=worker_id,
             parameters=parameters,
         )
         self.tasks[task.task_id] = task
 
         try:
             await self.registry.send_to(
-                worker.node_id,
+                worker_id,
                 Message(
                     type=MessageType.TASK_ASSIGN,
                     source=self.source,
@@ -118,7 +132,7 @@ class TaskManager:
             "Aufgabe %s (%s) an %s vergeben.",
             task.task_id,
             task_type,
-            worker.node_id,
+            worker_id,
         )
         return task
 

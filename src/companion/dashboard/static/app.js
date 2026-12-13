@@ -1,5 +1,6 @@
 // Companion-Dashboard (M1.6): liest /api/stream (Server-Sent Events) und
-// zeichnet den Zustand. Nur Anzeige, keine Eingaben. Texte nur per
+// zeichnet den Zustand. Einzige Eingabe: Kamera/Mikrofon schalten (M1.7),
+// nur wenn der Server es erlaubt (Token gesetzt). Texte nur per
 // textContent, nie als HTML.
 "use strict";
 
@@ -149,6 +150,66 @@ function renderNodes(state) {
   $("recording").hidden = !sensors.some(([, s]) => s.recording);
 }
 
+const SENSOR_LABEL = { camera: "Kamera", microphone: "Mikrofon" };
+
+// Zustand je Sensortyp aus Schalter (privacy) und Meldungen (sensor.state).
+function sensorStatus(state, type) {
+  const sw = (state.privacy || {})[type];
+  const reports = Object.values(state.sensors || {}).filter((s) => s.sensor_type === type);
+  const recording = reports.some((s) => s.recording);
+  const enabled = sw ? sw.enabled : null;
+  if (enabled === false) {
+    return recording ? ["schaltet aus …", "warn"] : ["Aus", "off"];
+  }
+  if (recording) return ["● Aufnahme", "rec"];
+  if (!reports.length) return [enabled ? "an, keine Meldung" : "unbekannt", "off"];
+  return ["an, nimmt nicht auf", "warn"];
+}
+
+function showSwitchError(text) {
+  const info = $("privacy-info");
+  info.textContent = text;
+  info.dataset.error = "1";
+  setTimeout(() => { delete info.dataset.error; }, 5000);
+}
+
+async function sendSwitch(button) {
+  const sensor = button.dataset.sensor;
+  const enabled = button.dataset.enabled === "true";
+  button.disabled = true;
+  try {
+    const res = await fetch(`api/privacy${query}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ sensor, enabled }),
+    });
+    if (!res.ok) showSwitchError(`Schalten fehlgeschlagen (${res.status})`);
+  } catch (error) {
+    showSwitchError("Schalten fehlgeschlagen (keine Verbindung)");
+  } finally {
+    setTimeout(() => { button.disabled = false; }, 1500);
+  }
+}
+
+function renderPrivacy(state) {
+  for (const type of Object.keys(SENSOR_LABEL)) {
+    const row = $(`switch-${type}`);
+    const [text, kind] = sensorStatus(state, type);
+    setBadge(row.querySelector("[data-role=status]"), text, kind);
+    const button = row.querySelector("button");
+    const sw = (state.privacy || {})[type];
+    const on = !sw || sw.enabled;
+    button.hidden = !state.controls;
+    button.textContent = on ? "Ausschalten" : "Einschalten";
+    button.dataset.enabled = on ? "false" : "true";
+  }
+  if (!$("privacy-info").dataset.error) {
+    $("privacy-info").textContent = state.controls
+      ? "Ausgeschaltet bleibt ausgeschaltet, auch nach einem Neustart."
+      : "Nur Anzeige. Schalten im Dashboard braucht ein Token, sonst: companion privacy in Termux.";
+  }
+}
+
 function renderNotices(notices) {
   fillList($("notices"), notices, (li, n) => {
     const detail = n.data && (n.data.node_id || n.data.module || n.data.reason || "");
@@ -161,6 +222,7 @@ function render(state) {
   const fresh = state.feed.connected && state.feed.age_s != null && state.feed.age_s < 10;
   if (!state.feed.connected) setBadge($("feed"), "Server getrennt", "bad");
   else setBadge($("feed"), fresh ? "verbunden" : "keine Daten", fresh ? "ok" : "warn");
+  renderPrivacy(state);
   renderVision(state.vision);
   renderAudio(state.audio);
   renderNodes(state);
@@ -173,4 +235,7 @@ function connect() {
   source.onerror = () => setBadge($("feed"), "Dashboard nicht erreichbar", "bad");
 }
 
+for (const button of document.querySelectorAll("#privacy button")) {
+  button.addEventListener("click", () => sendSwitch(button));
+}
 connect();

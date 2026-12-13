@@ -8,6 +8,10 @@ Betriebsarten:
 - ``--demo``: Vorführdaten ohne Server und Sensoren (Token aus
   ``COMPANION_DASHBOARD_TOKEN``).
 
+Schaltwünsche aus dem Browser (M1.7, nur mit Token) gehen im Feed-Betrieb
+als JSON-Zeile auf stdout an den Server zurück; in der Demo wirken sie
+direkt auf den angezeigten Zustand.
+
 Meldungen gehen auf stderr (``LEVEL name: text``, wie der Bild-Dienst).
 """
 
@@ -30,6 +34,32 @@ EXIT_OK = 0
 EXIT_FEED = 3
 EXIT_SETUP = 4
 HELLO_TIMEOUT_S = 30.0
+REQUEST_EVENT = "privacy.request"
+
+
+def stdout_requester(stream=None):
+    """Schaltwunsch als Zeile ``{"name": "privacy.request", …}`` auf stdout."""
+    lock = threading.Lock()
+
+    def request(sensor: str, enabled: bool) -> None:
+        line = json.dumps(
+            {"name": REQUEST_EVENT, "data": {"sensor": sensor, "enabled": enabled}}
+        )
+        out = stream or sys.stdout
+        with lock:
+            out.write(line + "\n")
+            out.flush()
+
+    return request
+
+
+def demo_requester(state: DashboardState):
+    """Demo: Schalter wirkt sofort auf den angezeigten Zustand."""
+
+    def request(sensor: str, enabled: bool) -> None:
+        state.apply_privacy_demo(sensor, enabled)
+
+    return request
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -96,10 +126,12 @@ def start_stdin_reader(
     return thread
 
 
-async def run_demo(state: DashboardState, stop: asyncio.Event) -> None:
+async def run_demo(
+    state: DashboardState, stop: asyncio.Event, controls: bool = False
+) -> None:
     from .demo import demo_lines
 
-    for delay, line in demo_lines():
+    for delay, line in demo_lines(controls=controls):
         state.apply(line)
         if delay:
             try:
@@ -129,8 +161,11 @@ async def serve(args, stream: BinaryIO | None) -> int:
             return EXIT_FEED
         token = str(hello.get("token") or "")
         state.apply(hello)
+        on_request = stdout_requester() if hello.get("controls") else None
+    else:
+        on_request = demo_requester(state) if token else None
 
-    app = create_app(state, token=token)
+    app = create_app(state, token=token, on_request=on_request)
     server = uvicorn.Server(
         uvicorn.Config(
             app,
@@ -152,7 +187,9 @@ async def serve(args, stream: BinaryIO | None) -> int:
         start_stdin_reader(stream, state, loop, shutdown)
         producer = None
     else:
-        producer = asyncio.create_task(run_demo(state, stop))
+        producer = asyncio.create_task(
+            run_demo(state, stop, controls=on_request is not None)
+        )
 
     log.info(
         "Dashboard auf http://%s:%d/ (%s, Token %s)",

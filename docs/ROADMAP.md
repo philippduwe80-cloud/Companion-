@@ -30,7 +30,7 @@ und geprüft sein, bevor der nächste beginnt.
 ## M1 – Teilschritte
 
 Plan: [Companion – Plan M1 (Sensorik)](https://claude.ai/artifact/619V5Lzfw6zY7fKJWTBuzz),
-Entscheidungen D7–D13.
+Entscheidungen D7–D15.
 
 | Schritt | Inhalt | Status |
 |---|---|---|
@@ -41,7 +41,7 @@ Entscheidungen D7–D13.
 | M1.4 | Bild-Kette 2D: Person, Pose, relative 3D-Haltung | erledigt (2026-12-12, Schritte 1–4 auf nord2-02 geprüft; Ausfalltests 5–6 offen) |
 | M1.5 | Kalibrierung (Intrinsik), Pixel → Sehstrahl | erledigt (2026-12-12, auf nord2-02 kalibriert und mit `--verify` geprüft, D13) |
 | M1.6 | Dashboard (FastAPI, D10, D14) | erledigt (2026-12-13, auf nord2-01 geprüft, TESTING.md Schritte 1–6) |
-| M1.7 | Datenschutz-Schalter Kamera/Mikrofon, Aufnahmeanzeige | offen |
+| M1.7 | Datenschutz-Schalter Kamera/Mikrofon, Aufnahmeanzeige (D15) | erledigt (2026-12-13, auf nord2-01/-02 geprüft, TESTING.md Schritte 1–7) |
 | M1.8 | Abnahme M1a, Bericht | offen |
 | M1b | Tower (Ubuntu 24.04, ROS 2), RGB-D, Tiefe, Punktwolke, 3D-Position, Mikrofonarray | offen, Kamera noch nicht gewählt |
 

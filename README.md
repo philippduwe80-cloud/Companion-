@@ -99,6 +99,19 @@ sh <termux-checkout>/scripts/proot/setup-dashboard.sh # Dashboard (FastAPI) in D
 Dashboard ohne Geräte ausprobieren (mit Extra `dashboard`):
 `python -m companion.dashboard --demo`, dann http://127.0.0.1:8000/.
 
+## Kamera und Mikrofon ausschalten (Datenschutz)
+
+Auf nord2-01 in Termux (wirkt in ≤ 1 s, bleibt auch nach Neustart aus):
+
+```sh
+python -m companion privacy                 # Stand anzeigen
+python -m companion privacy camera off      # bzw. microphone, all; on
+```
+
+Im Dashboard gibt es dafür Knöpfe, aber nur mit gesetztem
+`[dashboard] token`. Die App IP Webcam hält die Kamera weiter offen; ganz aus
+ist sie erst, wenn die App gestoppt wird (docs/API.md §3f, D15).
+
 ## Docker (Tower/Entwicklung)
 
 ```sh

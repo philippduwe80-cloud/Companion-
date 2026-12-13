@@ -1,4 +1,4 @@
-"""Kommandozeile: ``companion [--config PFAD] {status,server,worker,run}``."""
+"""Kommandozeile: ``companion [--config PFAD] {status,server,worker,run,privacy}``."""
 
 from __future__ import annotations
 
@@ -40,6 +40,32 @@ def _print_status(config) -> int:
     return 1 if missing else 0
 
 
+def _privacy(config, sensor: str | None, action: str | None) -> int:
+    """Datenschutz-Schalter lesen oder setzen (M1.7, D15)."""
+    from companion.core.privacy import DEFAULT_FILE, SENSOR_TYPES, PrivacyStore
+
+    store = PrivacyStore(config.resolve(DEFAULT_FILE))
+    if action is not None:
+        if config.node.role != "server":
+            print(
+                "Schalten nur auf dem Server-Knoten (nord2-01); der Worker "
+                "übernimmt den Stand vom Server.",
+                file=sys.stderr,
+            )
+            return 2
+        sensors = SENSOR_TYPES if sensor == "all" else (sensor,)
+        store.update({s: action == "on" for s in sensors}, "cli")
+    records = store.load()
+    shown = SENSOR_TYPES if sensor in (None, "all") else (sensor,)
+    for name in shown:
+        record = records[name]
+        since = f" seit {record.changed_at} ({record.by})" if record.changed_at else ""
+        print(f"{name:11} {'an' if record.enabled else 'AUS'}{since}")
+    if action is not None:
+        print("Gespeichert. Ein laufender Server übernimmt es innerhalb von 1 s.")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="companion", description=__doc__)
     parser.add_argument("--config", help="Pfad zur TOML-Konfiguration")
@@ -54,6 +80,11 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("worker", help="Worker-Knoten starten")
     run = sub.add_parser("run", help="Rolle aus der Konfiguration starten")
     run.add_argument("--console", action="store_true")
+    privacy = sub.add_parser(
+        "privacy", help="Kamera/Mikrofon an- oder ausschalten (Datenschutz)"
+    )
+    privacy.add_argument("sensor", nargs="?", choices=["camera", "microphone", "all"])
+    privacy.add_argument("action", nargs="?", choices=["on", "off"])
     return parser
 
 
@@ -68,6 +99,11 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "status":
         return _print_status(config)
+    if args.command == "privacy":
+        if args.action is not None and args.sensor is None:
+            print("Erst den Sensor angeben: camera, microphone oder all.")
+            return 2
+        return _privacy(config, args.sensor, args.action)
 
     role = config.node.role if args.command == "run" else args.command
     log_dir = config.resolve(config.logging.dir) if config.logging.to_file else None

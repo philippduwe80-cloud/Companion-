@@ -4,6 +4,10 @@ Läuft als ``CompanionModule`` im Server-Knoten (nord2-01, Termux) und
 veröffentlicht auf dem Event-Bus (Schemata in docs/API.md §3):
 
 - ``sensor.state``     Mikrofon an/aus, Aufnahme läuft (Aufnahme erkennbar, §8)
+
+Mit dem Datenschutz-Schalter (M1.7, ``switch``) wird die Quelle geschlossen
+und bei PulseAudio ``module-sles-source`` entladen, damit Android das
+Mikrofon freigibt; whisper-server bleibt geladen.
 - ``audio.level``      Pegel je ``level_interval`` Sekunden
 - ``audio.vad``        Beginn und Ende einer Äußerung
 - ``speech.transcript`` erkannter Text (whisper-server, D11)
@@ -27,6 +31,7 @@ from datetime import datetime, timedelta
 
 from companion.core.events import Event
 from companion.core.module import CompanionModule
+from companion.core.privacy import SensorSwitch
 from companion.core.sensor_schema import SchemaError, SensorData, SensorState
 
 from .levels import MIN_DBFS, SAMPLE_WIDTH, is_digital_silence, levels
@@ -56,8 +61,12 @@ class VoiceModule(CompanionModule):
         source_factory: Callable[[str], AudioSource] = open_audio_source,
         backend=None,
         clock: Callable[[], float] = time.monotonic,
+        switch: SensorSwitch | None = None,
     ):
         super().__init__("voice", bus)
+        # Datenschutz-Schalter (M1.7); ohne Angabe immer an.
+        self.switch = switch or SensorSwitch("microphone")
+        self._released = False
         self.config = config
         self.sensor = f"{node_id}/microphone"
         self.source_factory = source_factory
@@ -74,7 +83,6 @@ class VoiceModule(CompanionModule):
     # -- Ablauf ----------------------------------------------------------------
     async def run(self):
         self._loop = asyncio.get_running_loop()
-        self._stop.clear()
         if self.backend is None and self.config.transcribe:
             self.backend = WhisperServerBackend(
                 self.config.whisper_server,
@@ -86,12 +94,39 @@ class VoiceModule(CompanionModule):
         if self.backend is not None:
             await asyncio.to_thread(self.backend.load)
         try:
-            self._source = self.source_factory(self.config.source)
-            await asyncio.to_thread(self._source.open)
-        except BaseException:
+            while not self.stop_event.is_set():
+                if self.switch.enabled:
+                    await self._record()
+                    continue
+                # Datenschutz-Schalter aus (M1.7): kein Mikrofon offen.
+                if not self._released:
+                    await asyncio.to_thread(self._release_idle)
+                await self._emit_state(recording=False)
+                self.log.info("Mikrofon ausgeschaltet, warte auf Einschalten")
+                await self.switch.wait_for(True, self.stop_event)
+        finally:
             if self.backend is not None:
                 await asyncio.to_thread(self.backend.close)
-            raise
+            await self._emit_state(recording=False)
+
+    def _release_idle(self) -> None:
+        """Beim Start mit ausgeschaltetem Mikrofon die Quelle freigeben."""
+        release = getattr(self.source_factory(self.config.source), "release", None)
+        if release is not None:
+            release()
+        self._released = True
+
+    async def _record(self) -> None:
+        """Nimmt auf, bis der Schalter aus geht oder das Modul endet."""
+        self._stop.clear()
+        self._queue = queue.Queue(8)
+        self._source = self.source_factory(self.config.source)
+        if self._released and hasattr(self._source, "recover"):
+            # Nach dem Ausschalten Mikrofon in PulseAudio wieder laden.
+            await asyncio.to_thread(self._source.recover)
+        else:
+            await asyncio.to_thread(self._source.open)
+        self._released = False
         await self._emit_state(recording=True)
         transcriber = threading.Thread(
             target=self._transcribe_loop, name="voice-stt", daemon=True
@@ -99,25 +134,29 @@ class VoiceModule(CompanionModule):
         transcriber.start()
         capture = asyncio.create_task(asyncio.to_thread(self._capture_loop))
         stopper = asyncio.create_task(self.stop_event.wait())
+        switched_off = asyncio.create_task(self.switch.wait_for(False))
         try:
             done, _ = await asyncio.wait(
-                {capture, stopper}, return_when=asyncio.FIRST_COMPLETED
+                {capture, stopper, switched_off}, return_when=asyncio.FIRST_COMPLETED
             )
             if capture in done:
                 capture.result()  # Fehler der Aufnahme → Neustart durch den Core
-                if not self.stop_event.is_set():
+                if not self.stop_event.is_set() and self.switch.enabled:
                     raise RuntimeError(f"Audioquelle beendet: {self._source.name}")
         finally:
             self._stop.set()
-            if self._source is not None:
-                self._source.close()  # beendet ein blockierendes read()
+            self._source.close()  # beendet ein blockierendes read()
             stopper.cancel()
-            await asyncio.gather(capture, return_exceptions=True)
+            switched_off.cancel()
+            await asyncio.gather(capture, stopper, switched_off, return_exceptions=True)
             self._queue.put(None)
             await asyncio.to_thread(transcriber.join, 10)
-            if self.backend is not None:
-                await asyncio.to_thread(self.backend.close)
-            await self._emit_state(recording=False)
+            if not self.switch.enabled:
+                release = getattr(self._source, "release", None)
+                if release is not None:
+                    await asyncio.to_thread(release)
+                    self._released = True
+                self.log.warning("Mikrofon per Datenschutz-Schalter ausgeschaltet")
 
     # -- Aufnahme (Thread) -------------------------------------------------------
     def _capture_loop(self) -> None:
@@ -268,7 +307,7 @@ class VoiceModule(CompanionModule):
         state = SensorState.now(
             sensor=self.sensor,
             sensor_type="microphone",
-            enabled=True,
+            enabled=self.switch.enabled,
             recording=recording,
         )
         await self.bus.publish(self._event(state))
