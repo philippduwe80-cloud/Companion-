@@ -4,6 +4,9 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
 ## [Unveröffentlicht]
 
+### M1.7 abgeschlossen (2026-12-13)
+- Schalter auf nord2-01 und nord2-02 geprüft (TESTING.md Schritte 1–7).
+
 ### Hinzugefügt (M1.7)
 - Datenschutz-Schalter für Kamera und Mikrofon (D15): `companion privacy
   [camera|microphone|all] [on|off]` auf dem Server, Knöpfe im Dashboard
