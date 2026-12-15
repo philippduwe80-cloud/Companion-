@@ -31,7 +31,7 @@
 | type | payload | Antwort |
 |---|---|---|
 | `register` | `node_id`, `device_model`, `architecture`, `capabilities: [{name, installed, loaded}]` | `registered` oder `error` |
-| `heartbeat` | `resources: {ram_available_mb, …}` | `heartbeat_ack` |
+| `heartbeat` | `resources: {ram_available_mb, …}`, optional `clock: {offset_s, rtt_s, samples}` (ab M1b.1) | `heartbeat_ack` |
 | `task_status` | `task_id`, `status: accepted\|running` | – (bei Fehler `error`) |
 | `task_result` | `task_id`, `status: completed\|failed`, `result: {}` | – |
 | `event` | `name`, `data: {}`, optional `confidence` (0–1) | – |
@@ -41,7 +41,7 @@
 | type | payload |
 |---|---|
 | `registered` | `node_id`, `accepted: true`, `heartbeat_timeout` |
-| `heartbeat_ack` | `ack`: `message_id` des Heartbeats |
+| `heartbeat_ack` | `ack`: `message_id` des Heartbeats, `received_at`: Empfangszeit beim Core (ab M1b.1) |
 | `task_assign` | `task_id`, `task_type`, `parameters: {}` |
 | `error` | `message` |
 
@@ -66,7 +66,21 @@ Ergebnis `{"applied": {…}}`; der Worker speichert den Stand in
 Aufgaben nach Fähigkeit (`TaskManager.submit_task`) oder an einen bestimmten
 Worker (`TaskManager.assign`).
 
+### Uhrzeitabgleich (M1b.1, D21)
+
+Aus Sendezeit des Heartbeats (`t0`, Hülle), `received_at` (`t1`), Sendezeit
+des `heartbeat_ack` (`t2`, Hülle) und dessen Empfang (`t3`) berechnet der
+Worker wie NTP `offset_s = ((t0 − t1) + (t3 − t2)) / 2` (Worker-Uhr minus
+Core-Uhr) und `rtt_s = (t3 − t0) − (t2 − t1)`. Von den letzten 8 Messungen
+zählt die mit der kürzesten Laufzeit; sie geht als `clock` im nächsten
+Heartbeat an den Core. Der Core prüft `|offset_s|` gegen
+`[server] max_clock_offset` (Standard 0,1 s) und meldet `clock.offset` bei
+jedem Zustandswechsel. Uhren werden nicht gestellt (`companion.core.clock`).
+
 ### Kompatibilität
+
+Die Felder `clock` und `received_at` sind optional; ältere Worker und
+Server ignorieren sie.
 
 Inkompatible Änderungen erhöhen `schema_version`. Nachrichten mit anderer
 Version werden mit `error` beantwortet.
@@ -84,6 +98,9 @@ Version werden mit `error` beantwortet.
 | `worker.connected` | Server-Knoten | `node_id`, `device_model`, `reconnect` |
 | `worker.disconnected` | Server-Knoten | `node_id`, `reason` |
 | `task.<status>` | Worker-ID | `task_id` |
+| `clock.offset` | Server-Knoten | `node_id`, `offset_s`, `rtt_s`, `ok`, `max_offset_s` (bei Wechsel ok ↔ zu groß) |
+| `spatial.person` | Server-Knoten (`fusion`) | siehe §3g |
+| `spatial.presence` | Server-Knoten (`fusion`) | siehe §3g |
 | beliebig (Worker-`event`) | Worker-ID | `data` |
 
 Abonnieren mit `bus.subscribe(name)` oder `bus.subscribe("*")`. Volle Queues
@@ -113,8 +130,13 @@ Unbekannte Felder werden abgewiesen.
 | `audio.level` | `rms_dbfs`, `peak_dbfs` (−120…0), `window_ms` | RMS ≤ Spitze |
 | `audio.vad` | `active`, optional `duration_s` | `duration_s` nur beim Ende (`active=false`) |
 | `speech.transcript` | `text`, `language`, `ended_at`, `model`, `processing_s` | `captured_at` = Beginn der Äußerung |
-| `vision.person` | `count` (≥ 0) | bei jeder Änderung |
-| `vision.pose` | `person_index`, `image_width`, `image_height`, `landmarks` (33 × `{x, y, z, visibility}`), optional `world_landmarks` (33 Punkte), `position` `[x, y, z]`, `position_status` | siehe unten |
+| `vision.person` | `count` (≥ 0), optional `camera` | bei jeder Änderung |
+| `vision.pose` | `person_index`, `image_width`, `image_height`, `landmarks` (33 × `{x, y, z, visibility}`), optional `world_landmarks` (33 Punkte), `position` `[x, y, z]`, `position_status`, `camera` | siehe unten |
+| `camera.info` | `camera`, `role` (`main`/`sub`), `kind` (`rgb`/`rgbd`), `fov_h_deg`, `fov_v_deg` (0 = unbekannt), `transform` (`{position, orientation, valid_from}` oder `null`) | nach jeder Anmeldung je Kamera (M1b.1) |
+
+`camera` (ab M1b.1) ist die Kamerakennung aus `[[cameras]]`, z. B.
+`kinect0`; `sensor` ist `<knoten>/<kamera>`. Fehlt `camera` (Worker im
+Stand M1a), gilt der Teil von `sensor` nach dem Schrägstrich.
 
 `vision.pose`:
 
@@ -239,6 +261,12 @@ Allein starten (in Debian, zum Prüfen):
 python -m companion.perception --model runtime/models/pose_landmarker_lite.task [--source URL] [--max-pose-rate N]
 ```
 
+Ab M1b.1 startet der Worker einen Bild-Dienst je Kamera aus `[[cameras]]`
+(D19, Name `vision-<kamera>`, Sensor `<knoten>/<kamera>`, Argument
+`--camera`); ohne `[[cameras]]` genau einen wie oben. Quelle `mock-rgbd`
+startet die Kette ohne Hardware und ohne MediaPipe (§3g); bei RGB-D-Quellen
+ergänzt die Kette `position` aus der Tiefe (`position_status=observed`).
+
 ## 3d. Kalibrierung und Kameramodell (M1.5)
 
 `companion.perception.camera_model.CameraIntrinsics` (nur Standardbibliothek):
@@ -353,6 +381,56 @@ Schalter je Sensortyp `camera` und `microphone`, geführt vom Modul
 - **Grenze:** IP Webcam hält die Kamera offen, auch wenn der Bild-Dienst
   beendet ist; ganz aus nur durch Stoppen der App.
 
+## 3g. Kameras, Raumkoordinaten, Zusammenführung (M1b.1)
+
+**Konfiguration** je Gerät (Vorlage `config/tower.toml`):
+
+```toml
+[[cameras]]
+id = "kinect0"          # Kennung, ohne / und Leerzeichen
+role = "main"           # main oder sub; höchstens eine main je Gerät
+kind = "rgbd"           # rgb oder rgbd
+fov_h_deg = 70.6        # Bildwinkel, 0 = unbekannt
+fov_v_deg = 60.0
+source = "mock-rgbd"    # Bildquelle; leer = [vision] source
+position = [0.1, 2.0, 1.8]      # Meter, Raumkoordinaten; leer = nicht eingemessen
+orientation = [0.0, 15.0, 0.0]  # Grad: gieren, nicken (+ = nach unten), rollen
+pose_since = "2026-12-15T00:00:00+00:00"  # ab wann die Lage gilt; leer = immer
+```
+
+**Koordinaten** (`companion.spatial.transform`, D20): Raum rechtshändig in
+Metern, x/y waagerecht, z nach oben. Kamera optisch wie OpenCV (x rechts,
+y unten, z Blickrichtung). Gieren 0° = Blick entlang +x, 90° = +y; Nicken
+positiv = nach unten; Rollen positiv = rechte Kameraseite tiefer. Jede Lage
+hat `valid_from`; zu einer Aufnahme gilt die jüngste Lage mit
+`valid_from ≤ captured_at` (`TransformStore.lookup`). Ein `TransformStore`
+lässt sich als JSON speichern (`runtime/camera-poses.json`, Format 1).
+
+**Zusammenführung** (Server-Modul `fusion`, `companion.spatial.fusion`):
+nimmt `camera.info`, `vision.pose`, `vision.person` und gibt weiter:
+
+| Ereignis | Felder |
+|---|---|
+| `spatial.person` | `sensor`, `camera` (`<knoten>/<kamera>`), `camera_role`, `cameras` (beteiligte Kameras), `captured_at` (Server-Zeit), `clock_offset_s` (abgezogener Versatz oder `null`), `fused` (`false`), `person_index`, `position` (Raum, Meter, oder `null`), `position_status`, `camera_position` (Kamerakoordinaten oder `null`) |
+| `spatial.presence` | wie oben ohne Personenfelder, dazu `count` |
+
+Strategie in M1b: `passthrough` – jede Beobachtung einzeln, auch bei
+mehreren Kameras (D22). Ohne bekannte Lage bleibt `position` leer und
+`position_status` `unknown`. Ungültige Eingaben werden verworfen und
+gezählt (`snapshot()["dropped"]`). Die Lagen aus `camera.info` tragen die
+Zeit des Workers; der Versatz (≤ `max_clock_offset`) wird dort nicht
+korrigiert.
+
+**RGB-D-Mock** (`companion.perception.rgbd`, Quelle `mock-rgbd`, braucht
+numpy): rechnet Farb- und Tiefenbild (512 × 424, 70,6°, Tiefe `uint16` in
+mm, 0 = ungültig, 0,5–4,5 m wie Kinect v2) mit gemeinsamem Zeitstempel für
+einen Raum 5 × 4 × 2,6 m und eine Person (Zylinder 1,75 m), die zwischen
+(2,0; 1,2) und (3,8; 2,8) hin- und hergeht. Die Kamera steht an ihrer
+konfigurierten Lage (sonst (0,1; 2,0; 1,8), 15° nach unten).
+`MockPoseDetector` liefert die 33 Punkte dieser Person; die Position kommt
+aus der Tiefe an der Hüftmitte (`companion.perception.depth`, vorläufig bis
+M1b.6) und liegt auf der Körpervorderseite.
+
 ## 4. Kommandozeile
 
 ```
@@ -387,4 +465,4 @@ mit `--protocol` im Ergebnis und in `listen-<zeit>/protocol.jsonl`.
 
 ## 5. Geplant
 
-Verwaltung per FastAPI und ROS-2-Topics (M1b), siehe docs/ROADMAP.md.
+Verwaltung per FastAPI; ROS 2 erst mit M6 (D17), siehe docs/ROADMAP.md.

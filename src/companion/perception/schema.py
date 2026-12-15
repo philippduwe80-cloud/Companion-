@@ -10,7 +10,13 @@ Koordinaten:
 - ``world_landmarks``: Meter, Ursprung zwischen den Hüften. Beschreibt die
   Haltung, nicht die Position im Raum.
 - ``position``: Position im Kamerakoordinatensystem in Metern (x rechts,
-  y unten, z nach vorn). Ohne Tiefenkamera höchstens ``assumed``.
+  y unten, z nach vorn). Ohne Tiefenkamera höchstens ``assumed``. In
+  Raumkoordinaten rechnet erst die Zusammenführung (``companion.spatial``)
+  mit der Kameralage zum Aufnahmezeitpunkt um (``spatial.person``).
+
+``camera`` (ab M1b.1) ist die Kamerakennung aus ``[[cameras]]`` (z. B.
+``kinect0``); ``sensor`` bleibt ``<knoten>/<kamera>``. Fehlt ``camera``
+(Worker im Stand M1a), gilt der Teil nach dem Schrägstrich von ``sensor``.
 """
 
 from __future__ import annotations
@@ -25,6 +31,8 @@ from companion.core.sensor_schema import (
     check_choice,
     check_int,
     check_number,
+    check_str,
+    check_timestamp,
     sensor_event,
 )
 
@@ -73,6 +81,22 @@ _IMAGE_MARGIN = 10.0
 
 # Gewissheit einer Position (CLAUDE.md 5.2).
 POSITION_STATUS = ("observed", "assumed", "unknown")
+CAMERA_ROLES = ("main", "sub")
+CAMERA_KINDS = ("rgb", "rgbd")
+
+
+def camera_of(sensor: str, camera: str | None) -> str:
+    """Kamerakennung einer Nachricht; ohne ``camera`` aus ``sensor``."""
+    if camera:
+        return camera
+    return sensor.rsplit("/", 1)[-1]
+
+
+def _check_camera(value: str | None) -> None:
+    if value is not None:
+        check_str(value, "camera")
+        if "/" in value:
+            raise SchemaError("camera darf keinen Schrägstrich enthalten.")
 
 
 @dataclass(frozen=True)
@@ -118,9 +142,11 @@ class PersonPresence(SensorData):
     """Anzahl erkannter Personen; wird bei jeder Änderung gesendet."""
 
     count: int
+    camera: str | None = None
 
     def validate(self) -> None:
         check_int(self.count, "count", 0)
+        _check_camera(self.camera)
 
 
 @sensor_event("vision.pose")
@@ -135,6 +161,7 @@ class Pose(SensorData):
     world_landmarks: tuple[Landmark, ...] | None = None
     position: tuple[float, float, float] | None = None
     position_status: str = "unknown"
+    camera: str | None = None
 
     def __post_init__(self) -> None:
         # Listen aus JSON in Landmarken/Tupel wandeln, dann prüfen.
@@ -150,6 +177,7 @@ class Pose(SensorData):
         super().__post_init__()
 
     def validate(self) -> None:
+        _check_camera(self.camera)
         check_int(self.person_index, "person_index", 0)
         check_int(self.image_width, "image_width", 1)
         check_int(self.image_height, "image_height", 1)
@@ -172,3 +200,44 @@ class Pose(SensorData):
     def landmark(self, name: str) -> Landmark:
         """Punkt nach Name, z. B. ``pose.landmark("nose")``."""
         return self.landmarks[POSE_LANDMARK_NAMES.index(name)]
+
+
+@sensor_event("camera.info")
+@dataclass(frozen=True, kw_only=True)
+class CameraInfo(SensorData):
+    """Beschreibung einer Kamera (M1b.1): Rolle, Art, Bildwinkel, Lage.
+
+    Ein Worker sendet sie nach jeder Anmeldung je Kamera, damit der Server
+    die Lage kennt. ``transform`` ist ``{"position": [x, y, z],
+    "orientation": [gieren, nicken, rollen], "valid_from": ISO}`` in
+    Raumkoordinaten (``companion.spatial.transform``) oder ``None``, wenn
+    die Kamera noch nicht eingemessen ist. ``fov_*`` 0 = unbekannt.
+    """
+
+    camera: str
+    role: str
+    kind: str
+    fov_h_deg: float = 0.0
+    fov_v_deg: float = 0.0
+    transform: dict[str, Any] | None = None
+
+    def validate(self) -> None:
+        _check_camera(self.camera)
+        check_choice(self.role, "role", CAMERA_ROLES)
+        check_choice(self.kind, "kind", CAMERA_KINDS)
+        check_number(self.fov_h_deg, "fov_h_deg", 0.0, 179.9)
+        check_number(self.fov_v_deg, "fov_v_deg", 0.0, 179.9)
+        if self.transform is None:
+            return
+        if not isinstance(self.transform, dict):
+            raise SchemaError("transform muss ein Objekt sein.")
+        unknown = set(self.transform) - {"position", "orientation", "valid_from"}
+        if unknown:
+            raise SchemaError(f"transform: unbekannte Felder {sorted(unknown)}")
+        for key in ("position", "orientation"):
+            value = self.transform.get(key)
+            if not isinstance(value, list | tuple) or len(value) != 3:
+                raise SchemaError(f"transform.{key} braucht drei Zahlen.")
+            for item in value:
+                check_number(item, f"transform.{key}")
+        check_timestamp(self.transform.get("valid_from"), "transform.valid_from")

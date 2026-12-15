@@ -11,7 +11,8 @@ import shlex
 import signal
 from dataclasses import replace
 
-from companion.config import CompanionConfig
+from companion.config import CameraConfig, CompanionConfig
+from companion.core.clock import ClockMonitor
 from companion.core.privacy import DEFAULT_FILE, PrivacyStore, SensorSwitch
 from companion.core.registry import WorkerRegistry
 from companion.core.runtime import CompanionCore
@@ -23,6 +24,8 @@ from companion.device.worker import WorkerAgent
 from companion.modules.heartbeat import HeartbeatModule
 from companion.modules.observer import ObserverModule
 from companion.modules.privacy import PrivacyModule
+from companion.spatial.cameras import camera_info, camera_key
+from companion.spatial.fusion import FusionModule
 
 log = logging.getLogger(__name__)
 
@@ -43,6 +46,7 @@ class ServerNode:
         self.core = CompanionCore(config.node.id)
         self.registry = WorkerRegistry()
         self.tasks = TaskManager(self.registry, source=config.node.id)
+        self.clock = ClockMonitor(config.server.max_clock_offset)
         self.server = WorkerServer(
             registry=self.registry,
             task_manager=self.tasks,
@@ -51,6 +55,7 @@ class ServerNode:
             port=config.server.port if port is None else port,
             heartbeat_timeout=config.server.heartbeat_timeout,
             source=config.node.id,
+            clock=self.clock,
         )
         # Observer zuerst registrieren, damit er keine Ereignisse verpasst.
         self.core.register(ObserverModule(self.core.bus, level=logging.INFO))
@@ -69,6 +74,14 @@ class ServerNode:
             source=config.node.id,
         )
         self.core.register(self.privacy)
+        # Zusammenführung (M1b.1) zwischen Erkennung und Weltmodell; kennt
+        # eigene Kameras aus der Konfiguration, die der Worker per camera.info.
+        self.fusion = FusionModule(
+            self.core.bus, config.node.id, clock_offset=self.clock.offset
+        )
+        for camera in config.cameras:
+            self.fusion.add_camera(camera_info(config.node.id, camera), config.node.id)
+        self.core.register(self.fusion)
         if config.voice.enabled:
             self.core.register(
                 build_voice_module(config, self.core.bus, self.switches["microphone"])
@@ -84,6 +97,8 @@ class ServerNode:
             "modules": self.core.status_snapshot(),
             "bus_dropped": self.core.bus.dropped,
             "privacy": self.privacy.snapshot(),
+            "clock": self.clock.snapshot(),
+            "fusion": self.fusion.snapshot(),
         }
 
     async def push_privacy(self, states: dict[str, bool], node_id: str | None):
@@ -217,7 +232,9 @@ def build_worker(config: CompanionConfig) -> WorkerAgent:
     )
 
 
-def vision_command(config: CompanionConfig) -> list[str]:
+def vision_command(
+    config: CompanionConfig, camera: CameraConfig | None = None
+) -> list[str]:
     """Startbefehl des Bild-Dienstes (``python -m companion.perception``).
 
     Mit Launcher (Debian-proot) läuft der Befehl dort über ``sh -c``, damit
@@ -226,16 +243,20 @@ def vision_command(config: CompanionConfig) -> list[str]:
     sichtbar (ein Checkout, D7).
     """
     vision = config.vision
+    camera = camera or config.vision_cameras()[0]
+    source = camera.source or vision.source
     args = [
         "-m",
         "companion.perception",
         "--watch-stdin",
         "--source",
-        vision.source,
+        source,
         "--model",
         str(config.resolve(vision.model)),
         "--sensor",
-        f"{config.node.id}/camera",
+        camera_key(config.node.id, camera.id),
+        "--camera",
+        camera.id,
         "--width",
         str(vision.width),
         "--num-poses",
@@ -245,6 +266,9 @@ def vision_command(config: CompanionConfig) -> list[str]:
         "--presence-interval",
         str(vision.presence_interval),
     ]
+    if source == "mock-rgbd" and camera.has_pose:
+        pose = (*camera.position, *camera.orientation)
+        args += ["--camera-pose", ",".join(f"{value:g}" for value in pose)]
     launcher = shlex.split(vision.launcher)
     if not launcher:
         return [os.path.expanduser(vision.python), *args]
@@ -256,17 +280,34 @@ def vision_command(config: CompanionConfig) -> list[str]:
     return [*launcher, "sh", "-c", f"exec {python} {shlex.join(args)}"]
 
 
-def build_vision_bridge(config: CompanionConfig, agent: WorkerAgent):
+def build_vision_bridge(
+    config: CompanionConfig, agent: WorkerAgent, camera: CameraConfig | None = None
+):
+    """Ein Bild-Dienst-Prozess je Kamera (Entscheidung D19)."""
     vision = config.vision
-    command = vision_command(config)
-    log.info("Bild-Dienst aktiv: Quelle %s, Modell %s", vision.source, vision.model)
+    camera = camera or config.vision_cameras()[0]
+    command = vision_command(config, camera)
+    log.info(
+        "Bild-Dienst %s aktiv: Quelle %s, Modell %s",
+        camera.id,
+        camera.source or vision.source,
+        vision.model,
+    )
+    name = "vision" if camera.id == "camera" else f"vision-{camera.id}"
     return ProcessEventBridge(
-        "vision",
+        name,
         command,
         agent.send_event,
         min_delay=vision.restart_min_delay,
         max_delay=vision.restart_max_delay,
     )
+
+
+async def send_camera_info(config: CompanionConfig, agent: WorkerAgent) -> None:
+    """``camera.info`` je Kamera an den Server (nach jeder Anmeldung)."""
+    for camera in config.cameras:
+        info = camera_info(config.node.id, camera)
+        await agent.send_event(info.EVENT_NAME, info.to_data())
 
 
 async def run_worker(config: CompanionConfig) -> None:
@@ -277,26 +318,39 @@ async def run_worker(config: CompanionConfig) -> None:
         {"camera": camera, "microphone": SensorSwitch("microphone")},
     )
     agent.register_handler("privacy.set", privacy.handle)
-    vision = None
+    visions: list[SwitchedBridge] = []
     if config.vision.enabled:
-        vision = SwitchedBridge(
-            build_vision_bridge(config, agent),
-            camera,
-            f"{config.node.id}/camera",
-            agent.send_event,
-        )
-        privacy.reporters["camera"] = vision.report_off
+        for cam in config.vision_cameras():
+            visions.append(
+                SwitchedBridge(
+                    build_vision_bridge(config, agent, cam),
+                    camera,
+                    camera_key(config.node.id, cam.id),
+                    agent.send_event,
+                )
+            )
+
+        async def report_cameras_off() -> None:
+            for vision in visions:
+                await vision.report_off()
+
+        privacy.reporters["camera"] = report_cameras_off
+    if config.cameras:
+        agent.on_connect.append(lambda: send_camera_info(config, agent))
 
     def stop() -> None:
         agent.stop()
-        if vision is not None:
+        for vision in visions:
             vision.stop()
 
     _install_signal_handlers(stop)
-    if vision is None:
+    if not visions:
         await agent.run()
         return
-    jobs = [asyncio.create_task(agent.run()), asyncio.create_task(vision.run())]
+    jobs = [
+        asyncio.create_task(agent.run()),
+        *(asyncio.create_task(vision.run()) for vision in visions),
+    ]
     try:
         await asyncio.gather(*jobs)
     finally:

@@ -9,6 +9,10 @@ Verbindungsverhalten (siehe docs/API.md, Abschnitt Verbindung):
   Heartbeat wird mit ``heartbeat_ack`` beantwortet), gilt die Verbindung als
   tot und wird neu aufgebaut. So werden auch halb offene Verbindungen nach
   WLAN-Abbruch erkannt.
+- Aus Heartbeat und ``heartbeat_ack`` misst der Worker seinen Uhrzeitversatz
+  zum Core und meldet ihn im nächsten Heartbeat (``companion.core.clock``).
+- Nach jeder Registrierung laufen die Rückrufe in ``on_connect`` (z. B.
+  ``camera.info`` senden, M1b.1).
 """
 
 from __future__ import annotations
@@ -21,6 +25,12 @@ from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Any
 
+from companion.core.clock import (
+    ClockError,
+    ClockEstimator,
+    clock_sample,
+    parse_time,
+)
 from companion.core.events import utc_now
 
 from .protocol import (
@@ -35,6 +45,9 @@ from .transport import LineConnection, enable_keepalive
 log = logging.getLogger(__name__)
 
 TaskHandler = Callable[[dict[str, Any]], Awaitable[dict[str, Any]]]
+ConnectHook = Callable[[], Awaitable[None]]
+# Höchstzahl offener Heartbeats, deren Sendezeit gemerkt wird.
+MAX_PENDING_HEARTBEATS = 16
 
 
 def available_ram_mb() -> int | None:
@@ -81,6 +94,9 @@ class WorkerAgent:
         self.session_count = 0
         self.handlers: dict[str, TaskHandler] = {"test": self._task_test}
         self._task_jobs: set[asyncio.Task] = set()
+        self.clock = ClockEstimator()
+        self._pending_heartbeats: dict[str, str] = {}
+        self.on_connect: list[ConnectHook] = []
 
     # -- Aufgaben -----------------------------------------------------------
 
@@ -204,12 +220,49 @@ class WorkerAgent:
 
     async def _heartbeat_loop(self, connection: LineConnection):
         while True:
-            await self._send(
-                connection,
-                MessageType.HEARTBEAT,
-                {"resources": {"ram_available_mb": available_ram_mb()}},
+            payload: dict[str, Any] = {
+                "resources": {"ram_available_mb": available_ram_mb()}
+            }
+            report = self.clock.report()
+            if report is not None:
+                payload["clock"] = report
+            message = Message(
+                type=MessageType.HEARTBEAT, source=self.node_id, payload=payload
             )
+            if len(self._pending_heartbeats) >= MAX_PENDING_HEARTBEATS:
+                self._pending_heartbeats.clear()
+            self._pending_heartbeats[message.message_id] = message.timestamp
+            await connection.send(message)
             await asyncio.sleep(self.heartbeat_interval)
+
+    def _handle_heartbeat_ack(self, message: Message) -> None:
+        """Uhrzeitversatz aus Heartbeat und Antwort messen (Moduldoku clock)."""
+        received = utc_now()
+        sent = self._pending_heartbeats.pop(str(message.payload.get("ack")), None)
+        server_received = message.payload.get("received_at")
+        if sent is None or server_received is None:
+            return  # älterer Server ohne received_at
+        try:
+            sample = clock_sample(
+                parse_time(sent),
+                parse_time(server_received),
+                parse_time(message.timestamp),
+                parse_time(received),
+            )
+        except ClockError as error:
+            log.debug("Uhrzeitmessung verworfen: %s", error)
+            return
+        self.clock.add(sample)
+
+    async def _run_connect_hooks(self) -> None:
+        for hook in list(self.on_connect):
+            try:
+                await hook()
+            except ConnectionError as error:
+                log.warning("Rückruf nach Verbindung abgebrochen: %s", error)
+                return
+            except Exception:
+                log.exception("Rückruf nach Verbindung fehlgeschlagen")
 
     async def _receive_loop(self, connection: LineConnection):
         silence_limit = self.heartbeat_interval * 3
@@ -234,9 +287,10 @@ class WorkerAgent:
                 )
                 self._task_jobs.add(job)
                 job.add_done_callback(self._task_jobs.discard)
+            elif message.type == MessageType.HEARTBEAT_ACK:
+                self._handle_heartbeat_ack(message)
             elif message.type == MessageType.ERROR:
                 log.warning("Core meldet Fehler: %s", message.payload)
-            # heartbeat_ack: nur Lebenszeichen, nichts zu tun.
 
     async def _session(self, connection: LineConnection):
         """Läuft, bis die Verbindung abbricht oder ``stop`` aufgerufen wird."""
@@ -244,6 +298,11 @@ class WorkerAgent:
         self.connected.set()
         self.session_count += 1
 
+        self._pending_heartbeats.clear()
+        if self.on_connect:
+            job = asyncio.create_task(self._run_connect_hooks())
+            self._task_jobs.add(job)
+            job.add_done_callback(self._task_jobs.discard)
         loops = [
             asyncio.create_task(self._heartbeat_loop(connection)),
             asyncio.create_task(self._receive_loop(connection)),

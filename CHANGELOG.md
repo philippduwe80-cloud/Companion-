@@ -2,6 +2,28 @@
 
 Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
+## [Unveröffentlicht] – M1b
+
+### M1b.1 – Gerüst mit Mock (2026-12-15)
+- Entscheidungen D17–D22: ROS 2 erst mit M6; Tower zunächst Worker,
+  Server-Umzug als M1b.9; ein Companion-Prozess je Gerät mit Teilprozess je
+  Kamera und für das Mikrofonarray; Raumkoordinaten mit zeitgestempelter
+  Kameralage; Uhrzeitabgleich; Mehrkamera-Vorbereitung. ROADMAP: M1b.1–M1b.9.
+- Konfiguration `[[cameras]]`: Kennung, Rolle `main`/`sub`, Art, Bildwinkel,
+  Lage (`position`, `orientation`, `pose_since`), Quelle je Kamera;
+  `[server] max_clock_offset`. Vorlage `config/tower.toml`.
+- Kamerakennung `camera` in `vision.person`/`vision.pose`; neues
+  Sensorereignis `camera.info` (Worker sendet es nach jeder Anmeldung).
+- `companion.spatial`: `CameraTransform`/`TransformStore` (Lage ab
+  Zeitpunkt, Kamera ↔ Raum), Server-Modul `fusion` → `spatial.person`,
+  `spatial.presence` in Raumkoordinaten und Server-Zeit (Durchreichen).
+- Uhrzeitabgleich über Heartbeats (`received_at`, `clock`), Prüfung im
+  Server, Ereignis `clock.offset`.
+- RGB-D-Mock (`mock-rgbd`): synchrones Farb-/Tiefenbild mit Intrinsik,
+  bewegte Person, Mock-Pose; Position aus der Tiefe in der Bild-Kette.
+- Worker startet einen Bild-Dienst je Kamera; ohne `[[cameras]]`
+  unverändert wie M1a.
+
 ## [0.2.0] – 2026-12-13 – Meilenstein M1a
 
 ### M1.8 – Abnahme M1a (2026-12-13)

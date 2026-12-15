@@ -16,6 +16,7 @@ from __future__ import annotations
 import os
 import tomllib
 from dataclasses import dataclass, field, fields, replace
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -23,6 +24,10 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_CONFIG = PROJECT_ROOT / "config" / "local.toml"
 
 VALID_ROLES = ("server", "worker")
+CAMERA_ROLES = ("main", "sub")
+CAMERA_KINDS = ("rgb", "rgbd")
+# Kennung der Kamera, wenn [[cameras]] fehlt (Stand M1a, Sensor <knoten>/camera).
+DEFAULT_CAMERA_ID = "camera"
 VALID_LOG_LEVELS = ("DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL")
 
 
@@ -42,6 +47,9 @@ class ServerConfig:
     host: str = "0.0.0.0"
     port: int = 8765
     heartbeat_timeout: float = 15.0
+    # Größter erlaubter Uhrzeitversatz eines Workers in Sekunden (M1b.1);
+    # darüber warnt der Server und meldet clock.offset.
+    max_clock_offset: float = 0.1
 
 
 @dataclass(frozen=True)
@@ -136,6 +144,35 @@ class DashboardConfig:
 
 
 @dataclass(frozen=True)
+class CameraConfig:
+    """Eine Kamera dieses Geräts (M1b.1, Abschnitt ``[[cameras]]``).
+
+    Lage im Raum: ``position`` in Metern in Raumkoordinaten (x, y waagerecht,
+    z nach oben), ``orientation`` in Grad als Gieren, Nicken, Rollen der
+    Blickrichtung (Gieren um z, Nicken positiv = nach unten geneigt, Rollen um
+    die Blickrichtung). ``pose_since`` ist der Zeitpunkt, ab dem diese Lage
+    gilt (ISO 8601); leer = schon immer. Ohne ``position`` ist die Lage
+    unbekannt und Positionen bleiben in Kamerakoordinaten.
+    """
+
+    id: str = DEFAULT_CAMERA_ID
+    role: str = "main"
+    kind: str = "rgb"
+    # Bildwinkel horizontal/vertikal in Grad (0 = unbekannt).
+    fov_h_deg: float = 0.0
+    fov_v_deg: float = 0.0
+    position: tuple[float, ...] = ()
+    orientation: tuple[float, ...] = (0.0, 0.0, 0.0)
+    pose_since: str = ""
+    # Bildquelle dieser Kamera; leer = [vision] source.
+    source: str = ""
+
+    @property
+    def has_pose(self) -> bool:
+        return len(self.position) == 3
+
+
+@dataclass(frozen=True)
 class CompanionConfig:
     node: NodeConfig = field(default_factory=NodeConfig)
     server: ServerConfig = field(default_factory=ServerConfig)
@@ -144,6 +181,7 @@ class CompanionConfig:
     voice: VoiceConfig = field(default_factory=VoiceConfig)
     vision: VisionConfig = field(default_factory=VisionConfig)
     dashboard: DashboardConfig = field(default_factory=DashboardConfig)
+    cameras: tuple[CameraConfig, ...] = ()
     base_dir: Path = PROJECT_ROOT
     source: Path | None = None
 
@@ -151,6 +189,11 @@ class CompanionConfig:
         """Löst einen Pfad aus der Konfiguration relativ zum Projektordner auf."""
         path = Path(relative)
         return path if path.is_absolute() else self.base_dir / path
+
+    def vision_cameras(self) -> tuple[CameraConfig, ...]:
+        """Kameras für den Bild-Dienst: ``[[cameras]]`` oder die eine
+        Standardkamera (wie M1a)."""
+        return self.cameras or (CameraConfig(),)
 
 
 # Umgebungsvariable -> (Abschnitt, Schlüssel)
@@ -212,6 +255,14 @@ def _coerce(section: str, key: str, value: Any, target: Any) -> Any:
         except (TypeError, ValueError) as error:
             raise ConfigError(f"{where}: Zahl erwartet, erhalten {value!r}") from error
 
+    if isinstance(target, tuple) and (not target or isinstance(target[0], float)):
+        if not isinstance(value, list | tuple) or not all(
+            isinstance(item, int | float) and not isinstance(item, bool)
+            for item in value
+        ):
+            raise ConfigError(f"{where}: Liste von Zahlen erwartet")
+        return tuple(float(item) for item in value)
+
     if isinstance(target, tuple):
         if isinstance(value, str):
             value = [item.strip() for item in value.split(",")]
@@ -226,8 +277,8 @@ def _coerce(section: str, key: str, value: Any, target: Any) -> Any:
     return value
 
 
-def _build_section(name: str, raw: dict[str, Any]) -> Any:
-    cls = _SECTIONS[name]
+def _build_section(name: str, raw: dict[str, Any], cls: type | None = None) -> Any:
+    cls = cls or _SECTIONS[name]
     defaults = cls()
     known = {f.name for f in fields(cls)}
 
@@ -240,6 +291,46 @@ def _build_section(name: str, raw: dict[str, Any]) -> Any:
         for key, value in raw.items()
     }
     return replace(defaults, **values)
+
+
+def _build_cameras(raw: Any) -> tuple[CameraConfig, ...]:
+    if not isinstance(raw, list) or not all(isinstance(item, dict) for item in raw):
+        raise ConfigError("[[cameras]] muss eine Liste von Tabellen sein")
+    return tuple(_build_section("cameras", item, CameraConfig) for item in raw)
+
+
+def _validate_cameras(cameras: tuple[CameraConfig, ...], max_offset: float) -> None:
+    if max_offset <= 0:
+        raise ConfigError("[server] max_clock_offset muss > 0 sein")
+    ids = [camera.id for camera in cameras]
+    if len(set(ids)) != len(ids):
+        raise ConfigError(f"[[cameras]] Kennungen doppelt: {ids}")
+    if sum(camera.role == "main" for camera in cameras) > 1:
+        raise ConfigError("[[cameras]] höchstens eine Kamera mit role = main")
+    for camera in cameras:
+        where = f"[[cameras]] {camera.id!r}"
+        if not camera.id.strip() or "/" in camera.id or " " in camera.id:
+            raise ConfigError(f"{where}: id ohne Leer- und Schrägstriche nötig")
+        if camera.role not in CAMERA_ROLES:
+            raise ConfigError(f"{where}: role muss eine von {CAMERA_ROLES} sein")
+        if camera.kind not in CAMERA_KINDS:
+            raise ConfigError(f"{where}: kind muss eine von {CAMERA_KINDS} sein")
+        for fov in (camera.fov_h_deg, camera.fov_v_deg):
+            if not 0 <= fov < 180:
+                raise ConfigError(f"{where}: Bildwinkel 0 bis < 180° erwartet")
+        if len(camera.position) not in (0, 3):
+            raise ConfigError(f"{where}: position braucht [x, y, z] in Metern")
+        if len(camera.orientation) != 3:
+            raise ConfigError(
+                f"{where}: orientation braucht [gieren, nicken, rollen] in Grad"
+            )
+        if camera.pose_since:
+            try:
+                since = datetime.fromisoformat(camera.pose_since)
+            except ValueError as error:
+                raise ConfigError(f"{where}: pose_since kein ISO-8601") from error
+            if since.tzinfo is None:
+                raise ConfigError(f"{where}: pose_since braucht eine Zeitzone")
 
 
 def _validate(config: CompanionConfig) -> None:
@@ -304,6 +395,7 @@ def _validate(config: CompanionConfig) -> None:
         raise ConfigError("[dashboard] python darf nicht leer sein")
     if not (config.logging.to_file or config.logging.stdout):
         raise ConfigError("[logging] to_file und stdout sind beide aus: kein Log")
+    _validate_cameras(config.cameras, config.server.max_clock_offset)
 
 
 def build_config(
@@ -313,6 +405,8 @@ def build_config(
     source: Path | None = None,
 ) -> CompanionConfig:
     """Erzeugt eine geprüfte Konfiguration aus Rohdaten und Umgebung."""
+    raw = dict(raw)
+    cameras = _build_cameras(raw.pop("cameras", []))
     unknown = set(raw) - set(_SECTIONS)
     if unknown:
         raise ConfigError(f"Unbekannte Abschnitte: {sorted(unknown)}")
@@ -328,6 +422,7 @@ def build_config(
 
     config = CompanionConfig(
         **{name: _build_section(name, values) for name, values in merged.items()},
+        cameras=cameras,
         base_dir=base_dir,
         source=source,
     )

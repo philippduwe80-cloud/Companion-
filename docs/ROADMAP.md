@@ -6,7 +6,7 @@ und geprüft sein, bevor der nächste beginnt.
 | Meilenstein | Status |
 |---|---|
 | M0 – Umgebung | abgeschlossen am 2026-12-08 (siehe docs/reports/M0.md) |
-| M1 – Sensorik | in Arbeit: M1a (ohne Tiefe) abgenommen am 2026-12-13 (docs/reports/M1a.md), M1b (RGB-D) nach Kamerawahl (D9) |
+| M1 – Sensorik | in Arbeit: M1a (ohne Tiefe) abgenommen am 2026-12-13 (docs/reports/M1a.md), M1b (Kinect v2 am Tower) in Arbeit |
 | M2 – Raum/Objektgedächtnis | offen |
 | M3 – Tätigkeiten/Situationen | offen |
 | M4 – Dialog | offen |
@@ -43,7 +43,25 @@ Entscheidungen D7–D15.
 | M1.6 | Dashboard (FastAPI, D10, D14) | erledigt (2026-12-13, auf nord2-01 geprüft, TESTING.md Schritte 1–6) |
 | M1.7 | Datenschutz-Schalter Kamera/Mikrofon, Aufnahmeanzeige (D15) | erledigt (2026-12-13, auf nord2-01/-02 geprüft, TESTING.md Schritte 1–7) |
 | M1.8 | Abnahme M1a, Bericht | erledigt (2026-12-13, M1a abgenommen, docs/reports/M1a.md) |
-| M1b | Tower (Ubuntu 24.04, ROS 2), RGB-D, Tiefe, Punktwolke, 3D-Position, Mikrofonarray | offen, Kamera noch nicht gewählt |
+| M1b | Tower (Ubuntu 24.04), Kinect v2, Tiefe, Punktwolke, 3D-Position, Mikrofonarray | in Arbeit, Teilschritte unten (D17–D22) |
+
+## M1b – Teilschritte
+
+Kamera: Kinect v2 (Xbox One) mit libfreenect2 am Tower, Adapter Modell 1637.
+Jeder Schritt bekommt einen eigenen Thread. Danach Abnahme M1.
+
+| Schritt | Inhalt | Status |
+|---|---|---|
+| M1b.1 | Gerüst ohne Hardware: Entscheidungen D17–D22, `[[cameras]]` (Kennung, Rolle, Bildwinkel, Lage), Kamerakennung in Nachrichten, zeitgestempelte Kameralage, Raumkoordinaten, Zusammenführung (Durchreichen), Uhrzeitabgleich, RGB-D-Mock | in Arbeit |
+| M1b.2 | Tower: Ubuntu 24.04 im Dual-Boot (Backup, Schnellstart aus, BitLocker prüfen, BIOS XHCI), Companion als Worker | offen |
+| M1b.3 | Kinect v2 mit libfreenect2, schlanke Python-Anbindung, Quelle `kinect2` | offen |
+| M1b.4 | Tiefe: Registrierung Farbe/Tiefe, metrische Tiefe, Punktwolke | offen |
+| M1b.5 | Kameralage im Raum einmessen (Transformation mit Zeitpunkt) | offen |
+| M1b.6 | 3D-Person: Landmarken + Tiefe, Position/Haltung in Raumkoordinaten | offen |
+| M1b.7 | Mikrofonarray der Kinect: Pegel, Sprachaktivität, Richtung (whisper bleibt auf nord2-01) | offen |
+| M1b.8 | Dashboard: Raumansicht, Tiefe, Person in 3D | offen |
+| M1b.9 | Server-Umzug auf den Tower, nord2-01 wird Audio-Worker (D18) | offen |
+| – | Abnahme M1, Bericht | offen |
 
 ## Offen für M1
 
@@ -51,5 +69,7 @@ Entscheidungen D7–D15.
   Leistung der Nord2 (Messung M1.1), bleibt das Setup, sonst Tower.
   Ergebnis M1.1: reicht (Pose lite ~8 fps, Transkription ~1 s Latenz).
 - Absicherung des Gerätenetzes: erst vor M6 (D16, docs/SECURITY.md).
-- Verhältnis eigenes Protokoll ↔ ROS 2 (D4), mit M1b.
-- Kamera für M1b: Orbbec Gemini 2 oder Kinect (Version?), Budget.
+- Verhältnis eigenes Protokoll ↔ ROS 2 (D4): ROS 2 erst mit M6 (D17).
+- Kamera für M1b: Kinect v2 entschieden; Adapter besorgt Ronny.
+- Kinect-Mikrofonarray als USB-Audiogerät: Annahme, in M1b.7 prüfen
+  (Ersatz ReSpeaker).

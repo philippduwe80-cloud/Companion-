@@ -2,6 +2,82 @@
 
 Format: Datum – Entscheidung – Begründung – Folgen. Neue Einträge oben.
 
+## 2026-12-15 – D22: Mehrkamera in M1b vorbereiten, Fusion später
+M1b arbeitet mit einer Kamera (Kinect v2 am Tower), bereitet aber mehrere
+Kameras vor: (1) Kamerakennung und Rolle `main`/`sub` je Kamera in
+`[[cameras]]`, (2) Kamerakennung `camera` in jeder Bildnachricht,
+(3) Bildwinkel und Lage je Kamera in der Konfiguration, (4) eine
+Zusammenführungsstufe (Server-Modul `fusion`) zwischen Erkennung und
+Weltmodell, die bei einer Kamera nur durchreicht (`spatial.person`,
+`spatial.presence` mit `fused: false`), (5) Uhrzeitabgleich zwischen den
+Geräten mit Prüfung des Versatzes (D21).
+*Begründung:* Spätere Kameras (z. B. Kinect v1/v2 an weiteren Geräten,
+Nord2) sollen ohne Umbau der Nachrichten andocken; die eigentliche Fusion
+lohnt erst mit der zweiten Kamera.
+*Folgen:* Die Fusion mehrerer Kameras selbst ist nicht Teil von M1b.
+Höchstens eine `main`-Kamera je Gerät; mehrere im Netz meldet der Server als
+Warnung. Ohne `[[cameras]]` gilt eine Standardkamera `camera` (Stand M1a).
+*Entschieden von:* Ronny (2026-12-15).
+
+## 2026-12-15 – D21: Uhrzeitabgleich über die Heartbeats, Grenze 0,1 s
+Companion stellt keine Uhren (das machen Android-Netzzeit bzw. NTP), misst
+aber den Versatz jedes Workers zum Server wie NTP über Heartbeat und
+`heartbeat_ack` (neues Feld `received_at`). Der Worker meldet seine beste
+Schätzung im nächsten Heartbeat (`clock`), der Server prüft sie gegen
+`[server] max_clock_offset` (Standard 0,1 s), warnt und meldet
+`clock.offset` bei jedem Wechsel zwischen „in Ordnung“ und „zu groß“. Die
+Zusammenführung rechnet Aufnahmezeiten in Server-Zeit um.
+*Begründung:* Ohne gemeinsame Zeitbasis lassen sich Beobachtungen
+mehrerer Geräte nicht zuordnen; Uhren zu stellen braucht unter Android Root.
+*Folgen:* Rückwärtskompatibel innerhalb Protokoll v1 (zusätzliche Felder).
+Genauigkeit höchstens halbe Laufzeit im WLAN (einige ms bis einige 10 ms).
+
+## 2026-12-15 – D20: Positionen in Raumkoordinaten, Kameralage zeitgestempelt
+Alle Positionen werden in Raumkoordinaten geführt (Meter, x/y waagerecht,
+z nach oben). Die Lage jeder Kamera ist eine Transformation mit Zeitpunkt
+`valid_from` (tf2-artig, `companion.spatial.transform`), auch wenn sie
+konstant ist. Die Bild-Kette meldet Kamerakoordinaten; die Zusammenführung
+rechnet mit der Lage zum Aufnahmezeitpunkt in Raumkoordinaten um.
+*Begründung:* Weltmodell und Raumgedächtnis (M2) brauchen einen festen
+Bezug; wird eine Kamera verschoben, bleiben alte Beobachtungen richtig.
+*Folgen:* Lage zunächst in `[[cameras]]` (`position`, `orientation`,
+`pose_since`), Einmessung in M1b.5. Ohne Lage bleibt `position` leer und
+`position_status` `unknown`.
+*Entschieden von:* Ronny (2026-12-15).
+
+## 2026-12-15 – D19: Ein Companion-Prozess je Gerät, Teilprozesse je Sensor
+Auf jedem Gerät läuft ein Companion-Prozess (Server oder Worker). Er startet
+und überwacht Teilprozesse: je Kamera einen (Kamera, Tiefe, Pose, 3D), einen
+für das Mikrofonarray und das Dashboard (wie D12, D14). Spracherkennung
+(whisper) bleibt auf nord2-01; das Kinect-Array am Tower liefert nur Pegel,
+Sprachaktivität und Richtung.
+*Begründung:* Ein Absturz oder Neustart einer Kamera reißt die anderen
+Dienste nicht mit; schwere Pakete laufen getrennt vom Kern.
+*Folgen:* `[[cameras]]` mit `source` je Kamera; der Worker startet je Kamera
+einen Bild-Dienst (`vision-<kamera>`). Der Datenschutz-Schalter Kamera
+schaltet alle Kameras eines Geräts.
+*Entschieden von:* Ronny (2026-12-15).
+
+## 2026-12-15 – D18: Tower zunächst Worker, Server-Umzug am Ende von M1b
+In M1b startet der Tower als Worker am Server nord2-01. Als letzter Schritt
+(M1b.9) zieht der Server auf den Tower; nord2-01 wird Audio-Worker.
+*Begründung:* Der abgenommene M1a-Stand bleibt während M1b lauffähig; ab
+M2 braucht der Zentralknoten Datenbank, LLM und Safety, dafür reicht ein
+Handy nicht.
+*Entschieden von:* Ronny (2026-12-15).
+
+## 2026-12-15 – D17: ROS 2 erst mit M6
+In M1b kein ROS 2. Der Tower spricht das bestehende Protokoll (D4); die
+Kinect v2 wird über eine schlanke Python-Anbindung an libfreenect2
+angeschlossen. ROS 2 kommt mit den Aktoren (M6).
+*Begründung:* ROS 2 bringt in M1b keinen Nutzen, der den Aufwand rechtfertigt;
+das eigene Protokoll ist getestet und läuft auch auf den Handys.
+*Folgen:* Beantwortet die offene Frage aus D4 für M1b. Die Nachrichten
+(Zeitstempel, Quelle, Schema-Version, Kamerakennung, Raumkoordinaten,
+zeitgestempelte Lagen) sind so gebaut, dass eine spätere ROS-2-Brücke sie
+abbilden kann.
+*Entschieden von:* Ronny (2026-12-15).
+
 ## 2026-12-13 – D16: Absicherung des Gerätenetzes erst vor den Aktoren (M6)
 M1a wird ohne Authentifizierung und Verschlüsselung im Gerätenetz
 abgenommen. Gemeinsamer Schlüssel bzw. TLS kommt spätestens vor M6.
