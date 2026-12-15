@@ -4,6 +4,7 @@ Aufgaben:
 - Registrierung, Heartbeats und Aufgabenmeldungen der Worker entgegennehmen
 - Verbindungen ohne Lebenszeichen nach ``heartbeat_timeout`` trennen
 - Ereignisse der Worker auf den Event-Bus weiterreichen
+- Uhrzeitversatz der Worker prüfen (``companion.core.clock``, M1b.1)
 """
 
 from __future__ import annotations
@@ -12,7 +13,8 @@ import asyncio
 import logging
 
 from companion.core.bus import EventBus
-from companion.core.events import Event
+from companion.core.clock import ClockError, ClockMonitor
+from companion.core.events import Event, utc_now
 from companion.core.registry import WorkerRegistry
 from companion.core.sensor_schema import (
     SchemaError,
@@ -45,8 +47,10 @@ class WorkerServer:
         port: int = 8765,
         heartbeat_timeout: float = 15.0,
         source: str = "core",
+        clock: ClockMonitor | None = None,
     ):
         self.registry = registry
+        self.clock = clock
         self.task_manager = task_manager
         self.bus = bus
         self.host = host
@@ -151,6 +155,8 @@ class WorkerServer:
         node_id = connection.node_id
 
         if node_id and self.registry.disconnect(node_id, connection):
+            if self.clock is not None:
+                self.clock.forget(node_id)
             if self.task_manager is not None:
                 self.task_manager.worker_disconnected(node_id)
             await self._publish(
@@ -164,6 +170,7 @@ class WorkerServer:
 
     async def _dispatch(self, connection: LineConnection, message: Message):
         payload = message.payload
+        received_at = utc_now()
 
         if message.type == MessageType.REGISTER:
             await self._handle_register(connection, payload)
@@ -184,8 +191,14 @@ class WorkerServer:
             resources = require_dict(payload, "resources", {})
             self.registry.heartbeat(node_id, resources)
             await connection.send(
-                self._reply(MessageType.HEARTBEAT_ACK, {"ack": message.message_id})
+                self._reply(
+                    MessageType.HEARTBEAT_ACK,
+                    {"ack": message.message_id, "received_at": received_at},
+                )
             )
+            report = payload.get("clock")
+            if report is not None:
+                await self._check_clock(node_id, report)
 
         elif message.type in (MessageType.TASK_STATUS, MessageType.TASK_RESULT):
             if self.task_manager is None:
@@ -210,6 +223,28 @@ class WorkerServer:
                 except SchemaError as error:
                     raise ProtocolError(f"{name}: {error}") from error
             await self._publish(name, node_id, data, confidence)
+
+    async def _check_clock(self, node_id: str, report) -> None:
+        """Versatzmeldung eines Workers prüfen; bei Zustandswechsel melden."""
+        if self.clock is None:
+            return
+        if not isinstance(report, dict):
+            raise ProtocolError("clock muss ein Objekt sein.")
+        try:
+            changed = self.clock.update(node_id, report)
+        except ClockError as error:
+            raise ProtocolError(str(error)) from error
+        if changed:
+            state = self.clock.states[node_id]
+            await self._publish(
+                "clock.offset",
+                self.source,
+                {
+                    "node_id": node_id,
+                    **state,
+                    "max_offset_s": self.clock.max_offset_s,
+                },
+            )
 
     async def _handle_register(self, connection: LineConnection, payload):
         if connection.node_id is not None:

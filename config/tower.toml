@@ -1,0 +1,43 @@
+# Tower (M1b): zunächst Worker am Server nord2-01 (D18), Ubuntu 24.04.
+# Kopieren nach config/local.toml oder per --config / COMPANION_CONFIG angeben.
+# Stand M1b.1: Kinect noch nicht angeschlossen, Kamera als RGB-D-Mock.
+
+[node]
+id = "tower"
+device_model = "Tower i5-4570 / GTX 1660 Super"
+role = "worker"
+
+[worker]
+# IP von nord2-01 eintragen (wechselt, siehe Router).
+server_host = "192.168.22.245"
+server_port = 8765
+heartbeat_interval = 5.0
+capabilities = ["worker_agent"]
+
+[logging]
+level = "INFO"
+dir = "logs"
+to_file = true
+stdout = true
+
+# Bild-Dienst je Kamera (D19). Auf dem Tower ohne proot: launcher leer.
+[vision]
+enabled = true
+launcher = ""
+python = "~/.venvs/companion/bin/python"
+model = "runtime/models/pose_landmarker_lite.task"
+
+# Kameras dieses Geräts (M1b.1, docs/API.md §3g). Lage in Raumkoordinaten:
+# position in Metern (x, y waagerecht, z nach oben), orientation in Grad
+# [gieren, nicken (+ = nach unten), rollen]. Einmessen in M1b.5.
+[[cameras]]
+id = "kinect0"
+role = "main"
+kind = "rgbd"
+fov_h_deg = 70.6
+fov_v_deg = 60.0
+# mock-rgbd = synthetische Kamera ohne Hardware; ab M1b.3 Kinect v2.
+source = "mock-rgbd"
+position = [0.1, 2.0, 1.8]
+orientation = [0.0, 15.0, 0.0]
+pose_since = ""

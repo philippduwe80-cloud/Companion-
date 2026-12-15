@@ -1,6 +1,6 @@
 # Architektur
 
-Stand: M1.6. Ziel-Architektur siehe CLAUDE.md §5; dieses Dokument beschreibt,
+Stand: M1b.1. Ziel-Architektur siehe CLAUDE.md §5; dieses Dokument beschreibt,
 was umgesetzt ist, und wie neue Module andocken.
 
 ## Verzeichnisse
@@ -49,12 +49,20 @@ docs/          Dokumentation
 | `dashboard/feed.py` | `DashboardModule` im Server: startet das Dashboard in Debian-proot und schreibt Zustand und Ereignisse in dessen stdin (M1.6, D14) |
 | `dashboard/state.py` | Zustand des Dashboards aus den Feed-Zeilen (Standardbibliothek) |
 | `dashboard/app.py`, `dashboard/runner.py`, `dashboard/static/` | FastAPI-Anwendung, Prozess `python -m companion.dashboard`, Browserseite (Extra `dashboard`) |
+| `core/clock.py` | Uhrzeitabgleich: Versatz aus Heartbeats messen, prüfen (M1b.1, D21) |
+| `spatial/transform.py` | Kameralage als zeitgestempelte Transformation, Kamera ↔ Raum (M1b.1, D20) |
+| `spatial/cameras.py` | `[[cameras]]` → Lage und `camera.info` |
+| `spatial/fusion.py` | `FusionModule` im Server: Erkennung → Raumkoordinaten, Server-Zeit; Durchreichen bei einer Kamera (M1b.1, D22) |
+| `perception/rgbd.py` | RGB-D-Bilder (`RgbdFrame`), RGB-D-Mock mit Szene und Mock-Pose (M1b.1) |
+| `perception/depth.py` | Tiefe an der Hüftmitte → Position in Kamerakoordinaten (vorläufig bis M1b.6) |
 | `bench/` | Messskripte M1.1 (`python -m companion.bench`), schwere Pakete erst bei Bedarf |
 | `modules/` | Beispielmodule `heartbeat`, `observer` |
 
 Abhängigkeitsrichtung: `cli → nodes → device, core, modules`; `device → core`;
 `core.tasks → device.protocol` (nur Nachrichtenformat);
-`device.server → core.sensor_schema → perception.schema, voice.schema`.
+`device.server → core.sensor_schema → perception.schema, voice.schema`;
+`spatial → core, perception.schema` (Standardbibliothek);
+`perception.rgbd → spatial.transform` (numpy erst beim Öffnen).
 Der Kern nutzt keine Fremdpakete; nur `bench` (und ab M1.2 die
 Sensormodule) importieren MediaPipe/OpenCV/faster-whisper, und zwar erst bei
 Bedarf (D7).
@@ -111,5 +119,5 @@ eigene Tests in `tests/`.
 
 ## Noch nicht umgesetzt (bewusst)
 
-ROS 2, Verwaltung per FastAPI (nur Anzeige bisher), Datenbanken, Prometheus/Grafana – siehe
+ROS 2 (erst M6, D17), Fusion mehrerer Kameras (D22), Verwaltung per FastAPI (nur Anzeige bisher), Datenbanken, Prometheus/Grafana – siehe
 docs/DECISIONS.md und docs/ROADMAP.md.

@@ -47,6 +47,7 @@ def test_registry_lists_all_events():
     assert sensor_event_names() == [
         "audio.level",
         "audio.vad",
+        "camera.info",
         "sensor.state",
         "speech.transcript",
         "vision.person",

@@ -265,7 +265,15 @@ def test_server_node_registers_dashboard_only_when_enabled():
     assert "dashboard" in node.core.status_snapshot()
     snapshot = node.snapshot()
     assert snapshot["node"] == "s"
-    assert set(snapshot) == {"node", "workers", "modules", "bus_dropped", "privacy"}
+    assert set(snapshot) == {
+        "node",
+        "workers",
+        "modules",
+        "bus_dropped",
+        "privacy",
+        "clock",
+        "fusion",
+    }
 
 
 # -- Konfiguration ------------------------------------------------------------

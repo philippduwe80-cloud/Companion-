@@ -11,7 +11,8 @@ requires-python = ">=3.11"
 dependencies = []
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "ruff>=0.5", "httpx"]
+# numpy: Tests des RGB-D-Mocks (M1b.1) laufen damit auch in der CI.
+dev = ["pytest>=8", "ruff>=0.5", "httpx", "numpy"]
 # Sensormodule (D7): nur in Debian-proot bzw. auf dem Tower, nicht für den Kern.
 perception = ["mediapipe>=1.3", "numpy"]
 voice = ["faster-whisper>=1.2"]

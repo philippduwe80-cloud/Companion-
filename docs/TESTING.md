@@ -39,6 +39,9 @@ Die FastAPI-Tests des Dashboards laufen nur mit `pip install -e ".[dev,dashboard
 | `test_registry_tasks.py` | Registrierung, Ersetzen alter Verbindungen, Aufgaben-Zustände |
 | `test_sensor_schema.py` | Sensorschema: alle Ereignisse hin und zurück über JSON, Pflichtfelder, Zeitstempel, Wertebereiche, Pose mit 33 Punkten, Positionsstatus |
 | `test_bench.py` | Messskripte ohne Hardware: Statistik, Temperaturzonen, Pegel, Mikrofonstrom (Takt, Lücken, WAV), Wortfehlerrate, Echtzeitfaktor, Pose-Messschleife mit Fake-Erkenner |
+| `test_clock.py` | Uhrzeitabgleich: Versatz/Laufzeit aus vier Zeitpunkten, beste Probe, Prüfung mit Zustandswechsel, Messung über echte Heartbeats |
+| `test_spatial.py` | Kameralage (Gieren/Nicken/Rollen, Kamera ↔ Raum), Lage nach Zeitpunkt, `[[cameras]]`, `camera.info`, Kamerakennung in Nachrichten, Zusammenführung (Raumkoordinaten, Server-Zeit, ohne Lage, ungültige Eingaben), `camera.info` nach Anmeldung |
+| `test_rgbd_mock.py` | RGB-D-Mock: synchrone Bilder, Bodengeometrie, Mock-Person landet an ihrer wahren Raumposition, Bild-Kette mit Tiefe, Bild-Dienst mit `mock-rgbd`, Befehl je Kamera (braucht numpy, im Extra `dev`) |
 | `test_network.py` | Server und Worker über localhost: Aufgaben, Ereignisse, Reconnect nach Server-Neustart, Server noch nicht da, halb offene Verbindung (beidseitig), Fehlertoleranz, Prüfung von Sensordaten |
 
 Hardware wird nicht benötigt; Netzwerk nur über `127.0.0.1` mit freien Ports.
@@ -210,6 +213,27 @@ Vordergrundstarts die Boot-Instanz mit `sh scripts/stop.sh` anhalten.
    beides läuft wieder.
 7. Auf nord2-02 `python -m companion privacy camera off` → Fehlermeldung
    „Schalten nur auf dem Server-Knoten“, nichts ändert sich.
+
+## Gerüst M1b.1 mit RGB-D-Mock (ohne Hardware)
+
+Läuft auf jedem Linux-Rechner mit Python ≥ 3.11 und numpy, z. B. im
+Entwicklungsrechner oder später auf dem Tower. Zwei Terminals im Checkout:
+
+1. Server: `companion --config config/nord2-01.toml server` mit
+   `COMPANION_SERVER_BIND=127.0.0.1` (oder eigene Kopie mit
+   `[logging] level = "DEBUG"`, um `spatial.person` im Log zu sehen).
+2. Worker: Kopie von `config/tower.toml` mit `[worker] server_host =
+   "127.0.0.1"` und `[vision] python` = Python mit numpy, dann
+   `companion --config <kopie> worker`.
+3. Erwartet im Server-Log: `Kameralage <knoten>/kinect0 ab …` (aus
+   `camera.info`), danach `spatial.person` mit `position` in Raumkoordinaten
+   (x zwischen etwa 1,8 und 3,6 m, y zwischen 1,0 und 2,6 m, z ≈ 0,93 m) und
+   `position_status: observed`; nach dem ersten Heartbeat-Paar ein
+   `clock_offset_s` nahe 0.
+4. Worker beenden: im Server-Log `worker.disconnected`, kein Fehler.
+
+Im Entwicklungscontainer am 2026-12-15 so durchlaufen (103 Bilder in 7 s,
+alle mit Position).
 
 ## Abnahme M1a (M1.8) auf nord2-01 und nord2-02
 

@@ -6,7 +6,15 @@ import logging
 from companion.core.module import CompanionModule
 
 # Häufige Sensordaten nur auf DEBUG, sonst läuft das Log voll.
-QUIET_EVENTS = frozenset({"audio.level", "vision.person", "vision.pose"})
+QUIET_EVENTS = frozenset(
+    {
+        "audio.level",
+        "vision.person",
+        "vision.pose",
+        "spatial.person",
+        "spatial.presence",
+    }
+)
 
 
 class ObserverModule(CompanionModule):

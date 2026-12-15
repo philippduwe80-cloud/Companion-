@@ -8,6 +8,10 @@ Zeilen an den Server weiter (``companion.device.bridge``, docs/API.md §3c).
 Mit ``--watch-stdin`` endet der Prozess, sobald stdin geschlossen wird. So
 bleibt er nicht verwaist zurück, falls der Worker hart beendet wird.
 
+Mit ``--source mock-rgbd`` läuft die ganze Kette ohne Hardware und ohne
+MediaPipe: synthetische RGB-D-Kamera und Mock-Pose (``perception.rgbd``).
+Die Lage der Mock-Kamera kommt aus ``--camera-pose`` (aus ``[[cameras]]``).
+
 Bilder bleiben im Speicher und werden nie gespeichert (CLAUDE.md §8).
 """
 
@@ -43,10 +47,18 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--source",
         default="http://127.0.0.1:8080/video",
-        help="Bildquelle (Stream-URL, Gerät, Video, Bild, synthetic)",
+        help="Bildquelle (Stream-URL, Gerät, Video, Bild, synthetic, mock-rgbd)",
     )
     parser.add_argument("--model", required=True, help="Pose-Modell (.task)")
     parser.add_argument("--sensor", default="camera", help="Sensorname")
+    parser.add_argument(
+        "--camera", default=None, help="Kamerakennung aus [[cameras]] (M1b.1)"
+    )
+    parser.add_argument(
+        "--camera-pose",
+        default=None,
+        help="Lage x,y,z,gieren,nicken,rollen (nur für mock-rgbd)",
+    )
     parser.add_argument("--width", type=int, default=640)
     parser.add_argument("--num-poses", type=int, default=1)
     parser.add_argument(
@@ -110,6 +122,32 @@ def watch_stdin(stream: TextIO, on_eof) -> threading.Thread:
     return thread
 
 
+def parse_camera_pose(text: str | None):
+    """``x,y,z,gieren,nicken,rollen`` → ``CameraTransform`` (oder None)."""
+    from companion.spatial.transform import CameraTransform
+
+    if not text:
+        return None
+    try:
+        values = [float(item) for item in text.split(",")]
+    except ValueError as error:
+        raise ValueError(f"--camera-pose: Zahlen erwartet: {text!r}") from error
+    if len(values) != 6:
+        raise ValueError("--camera-pose braucht 6 Werte: x,y,z,gieren,nicken,rollen")
+    return CameraTransform("mock/rgbd", tuple(values[:3]), tuple(values[3:]))
+
+
+def open_source_and_detector(args):
+    """Quelle und (bei mock-rgbd) passenden Mock-Detektor anlegen."""
+    if args.source != "mock-rgbd":
+        return open_frame_source(args.source, args.width), None
+    from .rgbd import DEFAULT_MOCK_POSE, MockPoseDetector, MockRgbdSource
+
+    pose = parse_camera_pose(getattr(args, "camera_pose", None))
+    source = MockRgbdSource(pose or DEFAULT_MOCK_POSE, realtime=True)
+    return source, MockPoseDetector(source, args.sensor, getattr(args, "camera", None))
+
+
 def run(
     args,
     stdout: TextIO,
@@ -119,7 +157,12 @@ def run(
 ) -> int:
     emit = LineEmitter(stdout)
     if source is None:
-        source = open_frame_source(args.source, args.width)
+        try:
+            source, mock_detector = open_source_and_detector(args)
+        except (SourceError, ValueError) as error:
+            log.error("Bildquelle nicht verfügbar: %s", error)
+            return EXIT_SETUP
+        detector = detector or mock_detector
     try:
         source.open()
     except SourceError as error:
@@ -147,6 +190,7 @@ def run(
             presence_interval=args.presence_interval,
             stats_interval=args.stats_interval,
         ),
+        camera=getattr(args, "camera", None),
     )
     stopped = threading.Event()
 
