@@ -53,7 +53,7 @@ Android ohne Root.
 |---|---|---|
 | OnePlus Nord2 5G | 3 (1 ohne Touch, 1 ohne Display) | MediaTek Dimensity 1200; Linux nativ kaum unterstützt → Android + Termux |
 | OnePlus 3T | 2 (ohne Display) | Snapdragon 821; postmarketOS (Mainline-Kernel) möglich, Installation per fastboot |
-| Tower | 1 | untere Mittelklasse-GPU ohne KI-Beschleunigung; vorgesehen für Ubuntu 24.04, ROS 2, Docker |
+| Tower | 1 | untere Mittelklasse-GPU ohne KI-Beschleunigung; vorgesehen für Ubuntu 24.04, ROS 2, Docker; Installation als Dual-Boot: [setup/tower-ubuntu.md](setup/tower-ubuntu.md) |
 
 ## Zielhardware (CLAUDE.md §4)
 
