@@ -118,6 +118,15 @@ Speichern mit **F10**. Die Menünamen können je BIOS-Version leicht abweichen.
 
 ## Teil 3 – Ubuntu installieren
 
+Zwei Wege, das Ergebnis ist gleich:
+
+- **3A – von Hand** mit dem Desktop-ISO (Abschnitte 3.1–3.3).
+- **3B – autoinstall** mit dem Server-ISO und `scripts/tower/autoinstall.yaml`
+  (Abschnitt 3B). Sprache, Benutzer, Treiber, SSH, Pakete, Uhrzeit und
+  GRUB sind dort festgelegt; nur die Partitionierung machst du von Hand.
+
+Danach in beiden Fällen Teil 4 bzw. `scripts/tower/setup.sh`.
+
 ### 3.1 Vom Stick starten
 Stick einstecken (am besten hinten am Mainboard), Neustart, **F12** drücken
 → Bootmenü → Eintrag **„UEFI: <Stickname>“** wählen.
@@ -157,6 +166,52 @@ Bild schwarz/flackert (NVIDIA)? Neu starten, im GRUB-Menü auf dem Eintrag
 7. Zeitzone: Berlin.
 8. Zusammenfassung prüfen (Ziel = freier Bereich!), dann **Installieren**.
 9. Am Ende Neustart, Stick abziehen, wenn dazu aufgefordert.
+
+### 3B – autoinstall (Server-ISO)
+
+Warum Server-ISO: Dort ist `interactive-sections` (Partitionierung von Hand
+trotz autoinstall) dokumentiert und erprobt; beim Desktop-Installer ist das
+nicht sicher belegt. Eine schlanke Oberfläche kommt über das Paket
+`ubuntu-desktop-minimal` trotzdem mit (Zeile in der Datei löschen für einen
+reinen Server).
+
+1. **Ubuntu Server 24.04.x LTS** laden (<https://ubuntu.com/download/server>)
+   und wie in 1.7 mit Rufus auf den Stick schreiben (Modus „ISO-Abbild“,
+   damit der Stick beschreibbar bleibt).
+2. `scripts/tower/autoinstall.yaml` anpassen:
+   - `username`, `realname`
+   - `password`: Hash erzeugen, z. B. in Termux `pkg install openssl-tool`
+     und `openssl passwd -6`, den ganzen Wert `$6$…` in Anführungszeichen
+     eintragen. Kein Klartext-Passwort.
+   - optional `authorized-keys` (öffentlicher SSH-Schlüssel)
+3. Die Datei als **`autoinstall.yaml` ins Hauptverzeichnis des Sticks**
+   kopieren.
+4. Vom Stick starten (F12 → „UEFI: …“), „Try or Install Ubuntu Server“.
+5. Der Installer fragt **„Continue with autoinstall? (yes|no)“** → `yes`.
+6. Es erscheint nur der Schritt **Speicher** ⚠:
+   - **„Custom storage layout“** wählen.
+   - Unter der SSD den Eintrag **„free space“ (~200 GB)** wählen →
+     **„Add GPT Partition“** → Größe leer lassen (= alles), Format **ext4**,
+     Mount **/** → Create.
+   - Die SSD (`nvme0n1`) wählen → **„Use As Boot Device“**. Die vorhandene
+     EFI-Partition (100 MB) wird damit genutzt, **nicht formatiert**.
+   - Kontrolle in der Übersicht „FILE SYSTEM SUMMARY“: nur `/` (neu, ext4)
+     und `/boot/efi` (bestehend, *nicht* formatieren). Die NTFS-Partitionen
+     dürfen dort **nicht** auftauchen.
+   - Done → Bestätigen „Continue“.
+7. Der Rest läuft allein (je nach Leitung 20–40 min, das Desktop-Paket
+   lädt aus dem Netz). Am Ende startet der Tower neu, Stick abziehen.
+8. Weiter mit 3.3, dann Teil 4. 4.2–4.4 sind durch autoinstall schon
+   erledigt; 4.5/4.6 übernimmt `scripts/tower/setup.sh`:
+   ```
+   git clone https://github.com/philippduwe80-cloud/Companion-.git ~/Companion
+   sh ~/Companion/scripts/tower/setup.sh
+   ```
+
+Was bewusst **nicht** in autoinstall steckt: Repo, venv, libfreenect2,
+Docker, ROS 2. Autoinstall läuft genau einmal und Fehler sind dort schwer
+zu sehen; diese Teile kommen als wiederholbare Skripte im Repo, je in
+ihrem Meilenstein-Schritt (libfreenect2 in M1b.3, ROS 2 in M6).
 
 ### 3.3 Erster Neustart
 Es erscheint das **GRUB-Menü** mit „Ubuntu“ und „Windows Boot Manager“.

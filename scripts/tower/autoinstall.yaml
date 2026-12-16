@@ -1,0 +1,75 @@
+#cloud-config
+# Autoinstall für den Tower (M1b.2): Ubuntu 24.04 LTS **Server**-ISO,
+# Dual-Boot neben Windows 10. Anleitung: docs/setup/tower-ubuntu.md, Teil 3B.
+#
+# Sicherheit für Windows:
+#   - interactive-sections: [storage] → Die Partitionierung erfolgt von Hand
+#     im Installer. Es gibt hier absichtlich KEINEN storage-Abschnitt; ohne
+#     diese Zeile würde autoinstall die ganze SSD löschen.
+#   - Ohne den Kernel-Parameter "autoinstall" fragt der Installer vor dem
+#     Start noch einmal nach ("Continue with autoinstall?").
+#
+# Vor dem Einsatz anpassen: username, realname, password (Hash!), optional
+# authorized-keys. Keine Klartext-Passwörter in diese Datei schreiben.
+autoinstall:
+  version: 1
+
+  interactive-sections:
+    - storage
+
+  locale: de_DE.UTF-8
+  keyboard:
+    layout: de
+  timezone: Europe/Berlin
+
+  identity:
+    hostname: tower
+    username: ronny
+    realname: Ronny
+    # Hash erzeugen (Termux oder Linux): openssl passwd -6
+    # und den kompletten Wert ($6$...) hier in Anführungszeichen eintragen.
+    password: "ERSETZEN_DURCH_HASH"
+
+  ssh:
+    install-server: true
+    allow-pw: true
+    # Optional: öffentlichen Schlüssel eintragen, dann kann allow-pw später auf false.
+    authorized-keys: []
+
+  # Empfohlene Treiber (NVIDIA GTX 1660 Super) gleich mitinstallieren.
+  drivers:
+    install: true
+
+  updates: security
+
+  packages:
+    # Grundwerkzeuge
+    - git
+    - curl
+    - htop
+    - usbutils
+    - pciutils
+    - os-prober
+    # Python für Companion (24.04 bringt 3.12)
+    - python3
+    - python3-venv
+    - python3-pip
+    # Bauwerkzeuge und Abhängigkeiten für libfreenect2 (Kinect v2, M1b.3)
+    - build-essential
+    - cmake
+    - pkg-config
+    - libusb-1.0-0-dev
+    - libturbojpeg0-dev
+    - libglfw3-dev
+    # Schlanke Desktop-Oberfläche für Kamera-Vorschau und Tests.
+    # Für einen reinen Server ohne Bildschirm diese Zeile löschen.
+    - ubuntu-desktop-minimal
+
+  late-commands:
+    # Hardware-Uhr als Ortszeit, damit die Uhr beim Wechsel zu Windows stimmt.
+    - printf '0.0 0 0.0\n0\nLOCAL\n' > /target/etc/adjtime
+    # Windows im GRUB-Menü sicherstellen.
+    - echo 'GRUB_DISABLE_OS_PROBER=false' >> /target/etc/default/grub
+    - curtin in-target -- update-grub
+
+  shutdown: reboot
