@@ -87,10 +87,13 @@ Anpassung geht nach jedem Wechsel die Uhr um 1 h falsch. Wird in Teil 4.4
 in Ubuntu gelöst.
 
 ### 1.7 Installations-Stick erstellen
-1. Ubuntu Desktop **24.04.x LTS** (neueste Punktversion) von
-   <https://ubuntu.com/download/desktop> laden.
-   Desktop statt Server: einfacher zum Einrichten und für Kinect-Tests
-   (Bildvorschau). Später reicht SSH.
+1. ISO **24.04.x LTS** (neueste Punktversion) laden, je nach Weg in Teil 3:
+   - **3A von Hand:** Ubuntu **Desktop** (<https://ubuntu.com/download/desktop>).
+   - **3B autoinstall:** Ubuntu **Server** (<https://ubuntu.com/download/server>).
+     Nur dort ist die Partitionierung von Hand trotz autoinstall belegt;
+     beim Desktop-ISO droht sonst das Löschen der ganzen SSD.
+   In beiden Fällen gibt es am Ende eine Oberfläche (bei 3B über das Paket
+   `ubuntu-desktop-minimal`) für Kinect-Tests mit Bildvorschau; später reicht SSH.
 2. Prüfsumme vergleichen (optional, empfohlen): PowerShell
    `Get-FileHash .\ubuntu-24.04*.iso` mit der SHA256-Angabe auf der
    Download-Seite vergleichen.
