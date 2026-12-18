@@ -6,7 +6,8 @@
 #   sudo sh scripts/tower/finish-install.sh
 #
 # Was das Skript ändert:
-#   1. prüft die Internetverbindung (bricht sonst ab)
+#   1. prüft die Internetverbindung (bricht sonst ab) und stellt die
+#      Paketquellen auf das Ubuntu-Archiv (cdrom-Einträge auskommentiert)
 #   2. apt: Pakete aus autoinstall.yaml inkl. SSH-Server und schlankem Desktop
 #   3. empfohlene Treiber (NVIDIA) per ubuntu-drivers
 #   4. Hardware-Uhr als Ortszeit (Windows-kompatibel)
@@ -32,6 +33,33 @@ if ! curl -fsS --max-time 15 -o /dev/null http://archive.ubuntu.com/ubuntu/; the
     echo "Netzstatus:" >&2
     ip -4 -br addr >&2 || true
     exit 1
+fi
+
+echo "   Paketquellen …"
+# Nach einer Offline-Installation steht oft nur "file:///cdrom" als Quelle
+# drin. cdrom-Einträge auskommentieren, Ubuntu-Archiv eintragen.
+for f in /etc/apt/sources.list /etc/apt/sources.list.d/*.list; do
+    if [ -f "$f" ]; then
+        sed -i 's|^\(deb.*cdrom.*\)$|# \1|' "$f"
+    fi
+done
+SRC=/etc/apt/sources.list.d/ubuntu.sources
+if [ ! -f "$SRC" ] || grep -q 'cdrom' "$SRC" || ! grep -q 'archive.ubuntu.com' "$SRC"; then
+    if [ -f "$SRC" ]; then cp "$SRC" /root/ubuntu.sources.bak; fi
+    cat > "$SRC" <<'SOURCES'
+Types: deb
+URIs: http://archive.ubuntu.com/ubuntu/
+Suites: noble noble-updates noble-backports
+Components: main restricted universe multiverse
+Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
+
+Types: deb
+URIs: http://security.ubuntu.com/ubuntu/
+Suites: noble-security
+Components: main restricted universe multiverse
+Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
+SOURCES
+    echo "   $SRC neu geschrieben"
 fi
 
 echo "2/7 Pakete (dauert, Desktop ca. 1–2 GB) …"
