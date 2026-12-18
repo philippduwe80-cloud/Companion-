@@ -2,6 +2,17 @@
 
 Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
+## [Unreleased]
+
+### M1b.2 – Tower auf Ubuntu (Dual-Boot)
+- Installationsanleitung `docs/setup/tower-ubuntu.md`: Ubuntu 24.04 neben
+  Windows 10, BIOS-Einstellungen (XHCI Mode), NVIDIA-Treiber, SSH, Prüfliste.
+- `scripts/tower/autoinstall.yaml` (Server-ISO, Partitionierung von Hand,
+  gegen das Schema von Subiquity 24.04 geprüft) und `scripts/tower/setup.sh`
+  (venv, Companion, Tests, Hardware-Infos; idempotent).
+- autoinstall: WLAN-Vorlage (auskommentiert), automatische Anmeldung;
+  optional `scripts/tower/setup-sunshine.sh` (Fernzugriff per Moonlight).
+
 ## [0.2.0] – 2026-12-13 – Meilenstein M1a
 
 ### M1.8 – Abnahme M1a (2026-12-13)
