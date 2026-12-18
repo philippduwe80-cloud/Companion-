@@ -5,15 +5,17 @@
 #   sh scripts/tower/setup-sunshine.sh [URL-zum-.deb]
 #
 # Was das Skript ändert (fragt per sudo nach dem Passwort):
-#   1. lädt das Sunshine-Paket für Ubuntu 24.04 (Standard: neueste Version
-#      von GitHub) in ein temporäres Verzeichnis und installiert es per apt
+#   1. ermittelt über die GitHub-API das Sunshine-Paket für Ubuntu 24.04
+#      (neueste Version), lädt es in ein temporäres Verzeichnis und
+#      installiert es per apt
 #   2. erlaubt Sunshine die Bildschirmaufnahme (setcap cap_sys_admin+p)
 #   3. nimmt den Benutzer in die Gruppe "input" auf (Maus/Tastatur über Moonlight)
 #   4. aktiviert den Benutzerdienst "sunshine" (Autostart mit der Sitzung)
 # Zugangsdaten für die Weboberfläche und das Koppeln mit Moonlight (PIN)
 # erfolgen danach von Hand unter https://localhost:47990.
 set -eu
-URL="${1:-https://github.com/LizardByte/Sunshine/releases/latest/download/sunshine-ubuntu-24.04-amd64.deb}"
+URL="${1:-}"
+API="https://api.github.com/repos/LizardByte/Sunshine/releases/latest"
 
 if [ "$(id -u)" = "0" ]; then
     echo "Bitte als normaler Benutzer ausführen, nicht als root." >&2
@@ -24,6 +26,17 @@ TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
 echo "1/4 Sunshine laden und installieren …"
+if [ -z "$URL" ]; then
+    # Dateinamen der neuesten Version über die GitHub-API ermitteln
+    # (der Name ändert sich je Version, -L folgt einem Umzug des Repos).
+    URL="$(curl -fsSL "$API" | grep -o '"browser_download_url": *"[^"]*ubuntu-24\.04[^"]*amd64[^"]*\.deb"' \
+        | head -n 1 | sed 's/.*"\(https[^"]*\)"$/\1/')" || true
+fi
+if [ -z "$URL" ]; then
+    echo "Keine .deb-Datei für Ubuntu 24.04 gefunden. Auf der Sunshine-Releaseseite" >&2
+    echo "die passende Datei suchen und ihre URL als Argument übergeben." >&2
+    exit 1
+fi
 echo "   $URL"
 if ! curl -fL --retry 3 -o "$TMP/sunshine.deb" "$URL"; then
     echo "Download fehlgeschlagen. Aktuelle Datei für Ubuntu 24.04 auf der" >&2

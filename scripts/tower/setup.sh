@@ -15,6 +15,11 @@
 set -eu
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 VENV="${COMPANION_VENV:-$HOME/.venvs/companion}"
+if [ "$(id -u)" = "0" ]; then
+    echo "Bitte als normaler Benutzer ausführen (ohne sudo); das Skript fragt" >&2
+    echo "selbst nach dem Passwort, wo nötig." >&2
+    exit 1
+fi
 APT_PACKAGES="git curl htop usbutils pciutils python3 python3-venv python3-pip
     build-essential cmake pkg-config libusb-1.0-0-dev libturbojpeg0-dev
     libglfw3-dev"
