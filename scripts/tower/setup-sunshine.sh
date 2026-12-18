@@ -55,10 +55,14 @@ sudo usermod -aG input "$USER"
 
 echo "4/4 Autostart …"
 systemctl --user daemon-reload
-if systemctl --user list-unit-files sunshine.service >/dev/null 2>&1; then
-    systemctl --user enable --now sunshine
+# Der Name des Benutzerdienstes hängt von der Paketversion ab
+# (z. B. sunshine.service oder app-dev.lizardbyte.app.Sunshine.service).
+UNIT="$(systemctl --user list-unit-files --no-legend 2>/dev/null | awk '{print $1}' | grep -i sunshine | grep -v -i kms | head -n 1)" || true
+if [ -n "$UNIT" ]; then
+    echo "   Dienst: $UNIT"
+    systemctl --user enable --now "$UNIT"
 else
-    echo "   Benutzerdienst sunshine.service nicht gefunden; Sunshine von Hand starten."
+    echo "   Kein Benutzerdienst für Sunshine gefunden; von Hand starten: sunshine"
 fi
 
 echo "Fertig. Weboberfläche: https://localhost:47990 (Zugang anlegen, dann Moonlight koppeln)."
