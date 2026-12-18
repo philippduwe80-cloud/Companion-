@@ -10,6 +10,8 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 - `scripts/tower/autoinstall.yaml` (Server-ISO, Partitionierung von Hand,
   gegen das Schema von Subiquity 24.04 geprüft) und `scripts/tower/setup.sh`
   (venv, Companion, Tests, Hardware-Infos; idempotent).
+- autoinstall: WLAN-Vorlage (auskommentiert), automatische Anmeldung;
+  optional `scripts/tower/setup-sunshine.sh` (Fernzugriff per Moonlight).
 
 ## [0.2.0] – 2026-12-13 – Meilenstein M1a
 

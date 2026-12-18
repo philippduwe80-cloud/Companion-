@@ -36,6 +36,25 @@ autoinstall:
     # Optional: öffentlichen Schlüssel eintragen, dann kann allow-pw später auf false.
     authorized-keys: []
 
+  # WLAN (optional). Standard: LAN per DHCP, dann diesen Block weglassen.
+  # ACHTUNG: Das Repo ist öffentlich. Echte WLAN-Daten NUR in die Kopie auf
+  # dem USB-Stick eintragen, nie hier im Repo committen.
+  # Namen der WLAN-Schnittstelle (z. B. wlp3s0) liefert "ip link" im Installer.
+  # network:
+  #   version: 2
+  #   renderer: NetworkManager
+  #   ethernets:
+  #     alle-lan:
+  #       match: {name: "en*"}
+  #       dhcp4: true
+  #       optional: true
+  #   wifis:
+  #     wlp3s0:
+  #       dhcp4: true
+  #       access-points:
+  #         "WLAN-NAME":
+  #           password: "WLAN-PASSWORT"
+
   # Empfohlene Treiber (NVIDIA GTX 1660 Super) gleich mitinstallieren.
   drivers:
     install: true
@@ -71,5 +90,10 @@ autoinstall:
     # Windows im GRUB-Menü sicherstellen.
     - echo 'GRUB_DISABLE_OS_PROBER=false' >> /target/etc/default/grub
     - curtin in-target -- update-grub
+    # Automatische Anmeldung (für Sunshine/Fernzugriff, siehe setup-sunshine.sh).
+    # Benutzername muss zu identity.username passen. Für Anmeldung mit
+    # Passwort diese zwei Zeilen löschen.
+    - mkdir -p /target/etc/gdm3
+    - printf '[daemon]\nAutomaticLoginEnable=true\nAutomaticLogin=ronny\n' > /target/etc/gdm3/custom.conf
 
   shutdown: reboot

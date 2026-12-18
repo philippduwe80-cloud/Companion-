@@ -1,0 +1,51 @@
+#!/bin/sh
+# Optional: Sunshine (Fernzugriff auf den Desktop, Client: Moonlight) auf dem
+# Tower einrichten. Nach der Installation als normaler Benutzer ausführen,
+# in einer grafischen Sitzung (automatische Anmeldung, siehe autoinstall.yaml):
+#   sh scripts/tower/setup-sunshine.sh [URL-zum-.deb]
+#
+# Was das Skript ändert (fragt per sudo nach dem Passwort):
+#   1. lädt das Sunshine-Paket für Ubuntu 24.04 (Standard: neueste Version
+#      von GitHub) in ein temporäres Verzeichnis und installiert es per apt
+#   2. erlaubt Sunshine die Bildschirmaufnahme (setcap cap_sys_admin+p)
+#   3. nimmt den Benutzer in die Gruppe "input" auf (Maus/Tastatur über Moonlight)
+#   4. aktiviert den Benutzerdienst "sunshine" (Autostart mit der Sitzung)
+# Zugangsdaten für die Weboberfläche und das Koppeln mit Moonlight (PIN)
+# erfolgen danach von Hand unter https://localhost:47990.
+set -eu
+URL="${1:-https://github.com/LizardByte/Sunshine/releases/latest/download/sunshine-ubuntu-24.04-amd64.deb}"
+
+if [ "$(id -u)" = "0" ]; then
+    echo "Bitte als normaler Benutzer ausführen, nicht als root." >&2
+    exit 1
+fi
+
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+
+echo "1/4 Sunshine laden und installieren …"
+echo "   $URL"
+if ! curl -fL --retry 3 -o "$TMP/sunshine.deb" "$URL"; then
+    echo "Download fehlgeschlagen. Aktuelle Datei für Ubuntu 24.04 auf der" >&2
+    echo "Sunshine-Releaseseite suchen und die URL als Argument übergeben." >&2
+    exit 1
+fi
+sudo apt-get install -y "$TMP/sunshine.deb"
+
+echo "2/4 Bildschirmaufnahme erlauben …"
+BIN="$(readlink -f "$(command -v sunshine)")"
+sudo setcap cap_sys_admin+p "$BIN"
+
+echo "3/4 Gruppe input …"
+sudo usermod -aG input "$USER"
+
+echo "4/4 Autostart …"
+systemctl --user daemon-reload
+if systemctl --user list-unit-files sunshine.service >/dev/null 2>&1; then
+    systemctl --user enable --now sunshine
+else
+    echo "   Benutzerdienst sunshine.service nicht gefunden; Sunshine von Hand starten."
+fi
+
+echo "Fertig. Weboberfläche: https://localhost:47990 (Zugang anlegen, dann Moonlight koppeln)."
+echo "Gruppe input wirkt nach Ab- und Anmelden."

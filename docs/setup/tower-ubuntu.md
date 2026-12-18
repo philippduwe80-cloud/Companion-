@@ -187,6 +187,11 @@ reinen Server).
      und `openssl passwd -6`, den ganzen Wert `$6$…` in Anführungszeichen
      eintragen. Kein Klartext-Passwort.
    - optional `authorized-keys` (öffentlicher SSH-Schlüssel)
+   - optional WLAN: den auskommentierten `network:`-Block aktivieren.
+     **Echte WLAN-Daten nur in die Kopie auf dem Stick**, das Repo ist
+     öffentlich. LAN während der Installation bleibt die sichere Wahl.
+   - automatische Anmeldung ist eingestellt (für Sunshine); der Name in
+     `AutomaticLogin=` muss zu `username` passen.
 3. Die Datei als **`autoinstall.yaml` ins Hauptverzeichnis des Sticks**
    kopieren.
 4. Vom Stick starten (F12 → „UEFI: …“), „Try or Install Ubuntu Server“.
@@ -211,8 +216,18 @@ reinen Server).
    sh ~/Companion/scripts/tower/setup.sh
    ```
 
-Was bewusst **nicht** in autoinstall steckt: Repo, venv, libfreenect2,
-Docker, ROS 2. Autoinstall läuft genau einmal und Fehler sind dort schwer
+Optional Fernzugriff per **Sunshine/Moonlight** (nach der Anmeldung am
+Desktop, nicht über SSH):
+```
+sh ~/Companion/scripts/tower/setup-sunshine.sh
+```
+Danach unter `https://localhost:47990` Zugang anlegen und Moonlight per PIN
+koppeln. Kostet ohne verbundenen Client praktisch keine Leistung. Ohne
+angeschlossenen Monitor ggf. HDMI-Dummy-Stecker nötig. Nur im Heimnetz
+nutzen (Ports 47984–48010 nicht im Router freigeben).
+
+Was bewusst **nicht** in autoinstall steckt: Repo, venv, Sunshine,
+libfreenect2, Docker, ROS 2. Autoinstall läuft genau einmal und Fehler sind dort schwer
 zu sehen; diese Teile kommen als wiederholbare Skripte im Repo, je in
 ihrem Meilenstein-Schritt (libfreenect2 in M1b.3, ROS 2 in M6).
 
