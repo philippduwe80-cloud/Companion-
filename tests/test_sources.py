@@ -76,8 +76,13 @@ def test_command_source_can_be_closed_from_other_thread():
     script = "import time; time.sleep(30)"
     source = audio.CommandAudioSource([sys.executable, "-c", script])
     source.open()
-    threading.Timer(0.3, source.close).start()
+    timer = threading.Timer(0.3, source.close)
+    timer.start()
     assert source.read(100) is None
+    # Warten, bis close() samt Log-Ausgabe fertig ist; sonst schreibt der
+    # Timer-Thread evtl. erst nach Testende ins geschlossene Log
+    # ("--- Logging error ---", am Tower aufgetreten).
+    timer.join(5)
 
 
 def test_parec_command_and_hint():
