@@ -64,6 +64,13 @@ autoinstall:
 
   updates: security
 
+  # Ohne erreichbaren Ubuntu-Spiegel (kein Netz) abbrechen, BEVOR auf die
+  # SSD geschrieben wird. Sonst installiert der Installer nur vom Stick und
+  # scheitert erst am Ende an fehlenden Paketen (am 2026-12-18 passiert:
+  # python3-venv). Netz für die Installation: am besten LAN-Kabel.
+  apt:
+    fallback: abort
+
   packages:
     # Grundwerkzeuge
     - git
