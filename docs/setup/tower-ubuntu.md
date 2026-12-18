@@ -347,6 +347,16 @@ damit wir die Port-Zuordnung (blaue Ports hinten) für die Kinect festhalten.
 
 ## Prüfliste (Abnahme M1b.2)
 
+**Ergebnis am Tower (Ronny, 2026-12-18):** Ubuntu 24.04.5 (Kernel 6.8) auf
+eigener Partition (~293 GB), Benutzer/Rechner `tower`. Weg: autoinstall
+(Server-ISO) brach mangels Internet ab (WLAN-Stick, wpasupplicant fehlte) →
+wpasupplicant vom Stick per dpkg, dann `finish-install.sh`. Geprüft:
+Windows startet über GRUB; `nvidia-smi` zeigt GTX 1660 Super (Treiber
+620.73.04, 6 GB); Desktop läuft; `setup.sh` (pytest + ruff) grün; WLAN
+(TP-Link 2357:0138, Treiber rtw_8822bu) verbunden; Sunshine installiert.
+Offen: BIOS „XHCI Mode“ bestätigen, SSH-Zugang von außen testen, Uhrzeit
+nach Wechsel Windows ↔ Ubuntu prüfen.
+
 - [ ] Windows startet weiterhin normal, Daten vorhanden
 - [ ] Ubuntu startet über das GRUB-Menü
 - [ ] `nvidia-smi` zeigt die GTX 1660 Super
