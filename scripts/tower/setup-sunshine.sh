@@ -28,8 +28,9 @@ trap 'rm -rf "$TMP"' EXIT
 echo "1/4 Sunshine laden und installieren …"
 if [ -z "$URL" ]; then
     # Dateinamen der neuesten Version über die GitHub-API ermitteln
-    # (der Name ändert sich je Version, -L folgt einem Umzug des Repos).
-    URL="$(curl -fsSL "$API" | grep -o '"browser_download_url": *"[^"]*ubuntu-24\.04[^"]*amd64[^"]*\.deb"' \
+    # Namen: früher sunshine-ubuntu-24.04-amd64.deb, seit 2026
+    # sunshine_<version>-1+ubuntu24.04_amd64.deb; -L folgt einem Repo-Umzug.
+    URL="$(curl -fsSL "$API" | grep -o '"browser_download_url": *"[^"]*ubuntu-\{0,1\}24\.04[^"]*amd64[^"]*\.deb"' \
         | head -n 1 | sed 's/.*"\(https[^"]*\)"$/\1/')" || true
 fi
 if [ -z "$URL" ]; then
