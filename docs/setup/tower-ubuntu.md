@@ -200,6 +200,14 @@ reinen Server).
    - **Achtung:** Vorausgewählt ist **„Use an entire disk“**, das löscht
      Windows. Mit den Pfeiltasten auf **„Custom storage layout“** gehen und
      mit Leertaste/Enter auswählen, erst dann „Done“.
+   - **Am Tower erprobt (2026-12-18):** Der Installer zeigte den freien
+     Bereich nicht an, im Menü der SSD fehlte „Add GPT Partition“. Lösung:
+     In Windows (`diskmgmt.msc`) auf „Nicht zugeordnet“ ein **Neues einfaches
+     Volume** anlegen, ohne Laufwerksbuchstaben (NTFS oder unformatiert).
+     Im Installer diese Partition (an der Größe erkennen!) wählen →
+     **Edit/Format** → ext4, Mount `/`. Dann SSD → „Use As Boot Device“.
+     Die Partitionsnummern zählt der Installer nach Lage auf der Platte,
+     sie können von Windows abweichen.
    - Im nächsten Bild unter „AVAILABLE DEVICES“ bei der SSD den Eintrag
      **„free space“ (~200 GB)** wählen → **„Add GPT Partition“** →
      Size leer lassen (= alles), Format **ext4**, Mount **/** → Create.
