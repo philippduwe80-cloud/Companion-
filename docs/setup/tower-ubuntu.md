@@ -196,17 +196,29 @@ reinen Server).
    kopieren.
 4. Vom Stick starten (F12 → „UEFI: …“), „Try or Install Ubuntu Server“.
 5. Der Installer fragt **„Continue with autoinstall? (yes|no)“** → `yes`.
-6. Es erscheint nur der Schritt **Speicher** ⚠:
-   - **„Custom storage layout“** wählen.
-   - Unter der SSD den Eintrag **„free space“ (~200 GB)** wählen →
-     **„Add GPT Partition“** → Größe leer lassen (= alles), Format **ext4**,
-     Mount **/** → Create.
-   - Die SSD (`nvme0n1`) wählen → **„Use As Boot Device“**. Die vorhandene
-     EFI-Partition (100 MB) wird damit genutzt, **nicht formatiert**.
-   - Kontrolle in der Übersicht „FILE SYSTEM SUMMARY“: nur `/` (neu, ext4)
-     und `/boot/efi` (bestehend, *nicht* formatieren). Die NTFS-Partitionen
-     dürfen dort **nicht** auftauchen.
-   - Done → Bestätigen „Continue“.
+6. Es erscheint nur der Schritt **Speicher** („Guided storage configuration“) ⚠:
+   - **Achtung:** Vorausgewählt ist **„Use an entire disk“**, das löscht
+     Windows. Mit den Pfeiltasten auf **„Custom storage layout“** gehen und
+     mit Leertaste/Enter auswählen, erst dann „Done“.
+   - Im nächsten Bild unter „AVAILABLE DEVICES“ bei der SSD den Eintrag
+     **„free space“ (~200 GB)** wählen → **„Add GPT Partition“** →
+     Size leer lassen (= alles), Format **ext4**, Mount **/** → Create.
+     Die vorhandenen Partitionen (EFI, MSR, NTFS, Recovery) **nicht**
+     anwählen, nicht „Edit“, nicht „Reformat“.
+   - Die SSD selbst (Zeile mit `nvme0n1` bzw. „KINGSTON“) wählen →
+     **„Use As Boot Device“**. Die vorhandene EFI-Partition (100 MB) wird
+     dadurch für `/boot/efi` genutzt, **ohne** sie zu formatieren.
+     Fehlt der Menüpunkt, ist die SSD schon Boot-Gerät – dann weiter.
+   - Kontrolle oben unter **„FILE SYSTEM SUMMARY“**, genau zwei Zeilen:
+     - `/` – ca. 200 GB – **new ext4** – new partition
+     - `/boot/efi` – 100 MB – **already formatted as vfat** – existing partition
+       (steht dort „to be formatted as fat32“: abbrechen, nicht weiter)
+   - „Done“ → es folgt **„Confirm destructive action“**. Dort darf nur die
+     **neue** Partition als zu formatieren stehen. Steht dort eine
+     bestehende Partition oder „disk … will be wiped“: **„No“** und melden.
+     Sonst „Continue“.
+   - Im Zweifel jederzeit **„Reset“** (setzt alle Änderungen im Speicher-
+     Schritt zurück) oder Strom aus – bis „Continue“ ist nichts geschrieben.
 7. Der Rest läuft allein (je nach Leitung 20–40 min, das Desktop-Paket
    lädt aus dem Netz). Am Ende startet der Tower neu, Stick abziehen.
 8. Weiter mit 3.3, dann Teil 4. 4.2–4.4 sind durch autoinstall schon
