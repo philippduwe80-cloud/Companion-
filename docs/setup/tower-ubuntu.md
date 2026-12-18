@@ -251,6 +251,18 @@ libfreenect2, Docker, ROS 2. Autoinstall läuft genau einmal und Fehler sind dor
 zu sehen; diese Teile kommen als wiederholbare Skripte im Repo, je in
 ihrem Meilenstein-Schritt (libfreenect2 in M1b.3, ROS 2 in M6).
 
+### 3C – Installation unvollständig (z. B. ohne Internet abgebrochen)
+
+Startet das teilinstallierte System und klappt die Anmeldung, holt ein
+Skript den Rest nach (LAN-Kabel einstecken):
+```
+git clone -b claude/project-thread-odelob https://github.com/philippduwe80-cloud/Companion-.git ~/Companion
+sudo sh ~/Companion/scripts/tower/finish-install.sh
+sudo reboot
+```
+(Nach dem Merge des PR: Branch-Angabe `-b …` weglassen.)
+Windows fehlt bis dahin evtl. im GRUB-Menü → F12 → „Windows Boot Manager“.
+
 ### 3.3 Erster Neustart
 Es erscheint das **GRUB-Menü** mit „Ubuntu“ und „Windows Boot Manager“.
 Beide einmal starten und prüfen.
