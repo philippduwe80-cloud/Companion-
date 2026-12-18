@@ -22,7 +22,7 @@ if [ "$(id -u)" != "0" ]; then
 fi
 USER_NAME="${SUDO_USER:-}"
 
-PACKAGES="openssh-server git curl htop usbutils pciutils os-prober
+PACKAGES="openssh-server wpasupplicant git curl htop usbutils pciutils os-prober
     python3 python3-venv python3-pip build-essential cmake pkg-config
     libusb-1.0-0-dev libturbojpeg0-dev libglfw3-dev ubuntu-desktop-minimal"
 

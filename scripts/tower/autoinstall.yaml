@@ -79,6 +79,7 @@ autoinstall:
     - usbutils
     - pciutils
     - os-prober
+    - wpasupplicant
     # Python für Companion (24.04 bringt 3.12)
     - python3
     - python3-venv
