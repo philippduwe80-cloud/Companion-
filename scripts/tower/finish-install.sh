@@ -28,7 +28,8 @@ PACKAGES="openssh-server wpasupplicant git curl htop usbutils pciutils os-prober
     libusb-1.0-0-dev libturbojpeg0-dev libglfw3-dev ubuntu-desktop-minimal"
 
 echo "1/7 Internet …"
-if ! curl -fsS --max-time 15 -o /dev/null http://archive.ubuntu.com/ubuntu/; then
+# Nur die Verbindung prüfen, nicht den HTTP-Status (Verzeichnisseite kann 403 liefern).
+if ! curl -sS --max-time 15 -o /dev/null http://archive.ubuntu.com/ubuntu/dists/noble/Release; then
     echo "Kein Zugriff auf archive.ubuntu.com. LAN-Kabel prüfen, dann erneut." >&2
     echo "Netzstatus:" >&2
     ip -4 -br addr >&2 || true
